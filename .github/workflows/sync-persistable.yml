@@ -20,6 +20,12 @@ jobs:
           node-version: 22
       - name: The smoke test passes on the new copies
         run: python3 smoke_test.py
+      # the same browser check as check.yml: GitHub runs no check.yml for a pull request the workflow token opens, so
+      # this run is the pull request's check
+      - name: The tool itself, driven in headless Chrome
+        run: |
+          npm install --no-save --no-audit --no-fund playwright-core@1.49.1
+          PLAYWRIGHT_CORE="$PWD/node_modules/playwright-core" node tests/browser_test.js
       - name: Open the pull request, unless one is already open
         env:
           GH_TOKEN: ${{ github.token }}
@@ -27,5 +33,5 @@ jobs:
           if [ -z "$(gh pr list --head sync/persistable --state open --json number -q '.[].number')" ]; then
             gh pr create --head sync/persistable --base main \
               --title "Update the Persistable.js copies" \
-              --body "$(git log -1 --pretty=%s). Copied unchanged by the persistablejs sync workflow. The smoke test passed on the copies; the browser scenarios were not run."
+              --body "$(git log -1 --pretty=%s). Copied unchanged by the persistablejs sync workflow. The smoke test and the browser scenarios passed on the copies (the sync persistable run on this branch)."
           fi

@@ -7,6 +7,10 @@ permissions:
   contents: read
 jobs:
   checks:
+    # The sync bot's pull request (sync/persistable) is opened with the workflow token, and GitHub starts no real run
+    # for that: it shows as a failure with no jobs. Its checks run in sync-persistable.yml instead, on the push to the
+    # branch, and appear on the same pull request.
+    if: github.event_name != 'pull_request' || github.head_ref != 'sync/persistable'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4

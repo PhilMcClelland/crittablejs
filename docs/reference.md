@@ -68,10 +68,10 @@ All optional, all on the tool's own `<script>` tag.
 | `data-url` | The store's address: the Worker's, or the Supabase project's. |
 | `data-store` | Which Persistable.js store: the Worker unless set; `supabase` for a Supabase project. |
 | `data-api-key` | With `data-store="supabase"`, the project's publishable key. |
-| `data-key` | Worker only. `link` keeps the notes among people who have the page's link; or a fixed key, for a page behind a sign-in. |
-| `data-token-url` | Worker only. An address on the page's own site that vouches for the visitor: it decides which notes they share, their name, and whether they may write. Not with `data-key` or `data-space`. |
+| `data-key` | `link` keeps the notes among people who have the page's link; or a fixed key, for a page behind a sign-in. |
+| `data-token-url` | An address on the page's own site that vouches for the visitor: it decides which notes they share, their name, and whether they may write. Not with `data-key` or `data-space`. |
 | `data-space` | Which set of notes. The page's origin unless set. |
-| `data-poll` | Milliseconds between asks: on Supabase always, on the Worker only while its live connection is down. 4000 unless set. |
+| `data-poll` | Milliseconds between asks, only while the store's live connection is down. 4000 unless set. |
 
 ## Pages that swap scenes
 

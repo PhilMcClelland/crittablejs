@@ -52,7 +52,7 @@ What to tell the person: the notes are as separate as the site's own check of it
 
 ## On Supabase instead
 
-Pick this when the person already has a Supabase project, or wants the notes in Postgres. It does less than the Worker: no link keys, so anyone who has the page can read the notes and add to them, and changes arrive within about four seconds, not at once.
+Pick this when the person already has a Supabase project, or wants the notes in Postgres. It does what the Worker does: link keys, tokens, and changes pushed at once (over Supabase Realtime). Run the `stores/supabase.sql` from the Persistable.js release this copy carries (0.4.1); a page with `data-key` on a project still running an older one is refused, with a console message, rather than leaving the notes open.
 
 1. In the `persistablejs` repo, follow `stores/SUPABASE.md` steps 1 to 5: a project, anonymous sign-ins on, `stores/supabase.sql` run in it, and its verify script passing. Read its warning about existing projects to the person before step 2.
 2. Verify notes through it: `node backends/persistable/verify.mjs --store supabase https://<ref>.supabase.co <publishable key>`.
@@ -86,5 +86,5 @@ These are for the Worker; for Supabase see the section above.
 
 - The adapter is `crittable/backends/persistable.js`; the loader loads the store's client, `crittable/vendor/persistable.js`, before it. The prototype's own code can use that client too: `Persistable({ url })` is on the page.
 - A note is an object in the store's `crittable` collection: its words, name and route are the author's part, and resolved, the pin's place and the "newer" stamp are the part anyone can change. A reply is an object whose parent is its note.
-- With the Worker, changes are pushed over one WebSocket; while that connection is down, the adapter asks every four seconds instead. With Supabase it always asks. `data-poll` changes how often, in milliseconds.
+- Changes are pushed over one WebSocket (on Supabase, its Realtime connection); while that connection is down, the adapter asks every four seconds instead. `data-poll` changes how often, in milliseconds.
 - Everything in `crittable/vendor/` and `tests/vendor/` is an unchanged copy from the `persistablejs` repo, sent here as a pull request whenever it changes there. Never edit those here.

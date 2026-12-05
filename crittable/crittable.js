@@ -35,7 +35,7 @@
      Persistable.js, with data-url, and optionally data-key="link" to keep the notes among people who have the page's
      link. Persistable.js keeps its objects in a Cloudflare Worker unless data-store names another of its stores:
      data-store="supabase" takes data-url and data-api-key (the project's publishable key). data-space is optional.
-     data-token-url names an address on the page's own site that vouches for the visitor (Worker only; no key or space with it).
+     data-token-url names an address on the page's own site that vouches for the visitor (no key or space with it).
      The adapter is a file in this same folder tree, like everything else the loader fetches. */
   var be = me.getAttribute('data-backend'), shared = steps.length;   // what is added to steps from here on is the store's
   /* a name that cannot be a file here is said out loud: ignored without a word, notes would stay in this browser and a check

@@ -2,6 +2,10 @@
 
 A page runs the version its script tag names (the `@v…` in a hosted address), or the version of the folder that was copied. `data-version` on the tool's element says which.
 
+## 0.5.0
+
+Carries Persistable.js 0.4.1. On Supabase, notes now work as on the Worker: `data-key` (link circles), `data-token-url`, and changes pushed at once over Supabase Realtime, with asking every few seconds only while that connection is down. Run the `stores/supabase.sql` from Persistable.js 0.4.0 in the project first: with `data-key`, a project still on an older one is refused, with a console message, rather than leaving the notes open to anyone. With a token, nobody is signed in to Supabase anonymously. On Supabase, a page's `connect-src` needs the project's `wss://` address as well as `https://` (`docs/page-footprint.md`).
+
 ## 0.4.0
 
 `data-read` no longer works: read keys left Persistable.js in 0.3.0. A page that still sets it fails to reach the store: the console says why (Persistable.js refuses the key), and, as when any store cannot be reached, each visitor's notes stay in their own browser. Nobody lands in the open space or in someone else's circle. Remove `data-read`; use `data-key="link"` for a circle. Circles (`data-key="link"`) and tokens (`data-token-url`) are unchanged, and existing circles keep their notes.

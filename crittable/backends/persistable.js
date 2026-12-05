@@ -7,8 +7,8 @@
 
    Options (from the loader's script tag, or window.CRITTABLE_BACKEND before this file runs):
      url    the store's address
-     store  which of Persistable.js's stores: "worker" unless set. "supabase" takes apiKey (the publishable key) too,
-            and has no key: notes there are open to anyone who has the page.
+     store  which of Persistable.js's stores: "worker" unless set. "supabase" takes apiKey (the publishable key) too;
+            everything else is the same on both.
      space  which set of notes this page belongs to. Defaults to the page's origin.
      key    "link": only people who open the page's link reach the notes (the key rides after the # in it; the first
             visitor's address bar becomes the link). Or a fixed key, for a page that is itself behind a sign-in.
@@ -18,7 +18,7 @@
      poll   how often to ask while the live connection is down, in ms (default 4000)
      tokenUrl  an address on the page's own site that answers with a Persistable.js token for the visitor it has let
             in (docs/access.md in the persistablejs repository). The token says which space they are in, who they
-            are, and whether they may write, so it goes with no key or space. The Worker only. It is asked with
+            are, and whether they may write, so it goes with no key or space. It is asked with
             the site's own cookies. A visitor the site turns away (401 or 403) keeps their notes in their own
             browser, and nothing is said about it. Or `token`, a function that returns one, for a page that sets
             the backend up itself: then use CrittablePersistable(opt).ready(), which resolves to the backend. */

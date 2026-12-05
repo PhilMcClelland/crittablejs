@@ -255,6 +255,7 @@ None yet.
 - **Recommendation**: (a) for the landing page, (b) for a public prototype reviewed in the open, the key in the link alone for anything sent privately; (c) only if someone must be removable
 - **Decided**: 2026-11-23 → as recommended
 - **Carried out in**: persistablejs: the read key; here: `backend.readOnly`, `data-read`, `SIDEBAR.ReadOnly`
+- **Reversed**: 2026-12-05 (Phil): option (b) dropped. Read keys left Persistable.js in 0.3.0 and `data-read` here in 0.4.0; a read-only visitor now comes only from a token that only reads. What stays: separate circles by key, trusted inside, invisible to each other.
 - **Why**: on a public page anything in the page is public, so a circle needs something the page does not carry. The read key is a one-way hash of the key (a capability link, the pattern Tahoe-LAFS and CryptPad use), so the store keeps no list and a reader cannot become a writer. Accepted limits: reads stay open, a forwarded link is a leaked key, and nothing can be revoked without a new link. Two calls made with it: existing keyed spaces were broken rather than carrying two schemes (nothing was public), and a reader gets plain read-only, not a private scratch copy.
 
 

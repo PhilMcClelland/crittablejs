@@ -4,7 +4,7 @@ A page runs the version its script tag names (the `@v…` in a hosted address), 
 
 ## 0.4.0
 
-`data-read` no longer works: read keys left Persistable.js in 0.3.0. A page that still sets it is told so by Persistable.js, rather than quietly giving each visitor an empty set of notes. Circles (`data-key="link"`) and tokens (`data-token-url`) are unchanged, and existing circles keep their notes.
+`data-read` no longer works: read keys left Persistable.js in 0.3.0. A page that still sets it fails to reach the store: the console says why (Persistable.js refuses the key), and, as when any store cannot be reached, each visitor's notes stay in their own browser. Nobody lands in the open space or in someone else's circle. Remove `data-read`; use `data-key="link"` for a circle. Circles (`data-key="link"`) and tokens (`data-token-url`) are unchanged, and existing circles keep their notes.
 
 - Carries Persistable.js 0.3.0 (`crittable/vendor/`).
 - A read-only visitor now comes only from a token that only reads.

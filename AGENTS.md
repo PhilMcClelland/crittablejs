@@ -6,7 +6,7 @@ The repository is https://github.com/PhilMcClelland/crittablejs. The `crittable/
 
 ## Add it to a prototype
 
-1. Add one tag to each page: `<script src="https://cdn.jsdelivr.net/gh/PhilMcClelland/crittablejs@v0.3.5/crittable/crittable.js"></script>`.
+1. Add one tag to each page: `<script src="https://cdn.jsdelivr.net/gh/PhilMcClelland/crittablejs@v0.4.0/crittable/crittable.js"></script>`.
 2. Or, if the person wants nothing loaded from another site, copy the `crittable/` folder into the prototype (any name, anywhere it is served) and use `<script src="path/to/crittable/crittable.js"></script>`. The rest of this file writes the tag that way; the hosted address works in its place everywhere.
 3. Open the page. A round button appears in a corner; `C` starts a note.
 
@@ -33,7 +33,7 @@ For "I send you the link, you comment, I see it straight away", the notes need a
 
 - **Persistable.js on a Cloudflare Worker** (ready, and the one to pick unless there is a reason not to): a small store the person deploys once to their own free Cloudflare account, no API keys, changes pushed live. Ask the person who should get in: `data-key="link"` keeps the notes among people who are sent the prototype's link. Follow `backends/persistable/SETUP.md`; the store itself is in the `PhilMcClelland/persistablejs` repo. The prototype can use the same store for its own data.
 - **By token, on a site that signs people in** (ready, Worker only): when separate groups review one prototype and must not see each other's notes, or reviewers should appear under the names the site has for them. Ask the person two things first: who should see the notes, and whether the site already knows who a visitor is. Only a yes to the second makes this possible: it needs one address on the site's server, so it cannot be done on a static host (offer `data-key="link"` there). `backends/persistable/SETUP.md`, "By token". Put `data-token-url` only where it belongs: never keep groups apart with `data-space`, which a visitor can change.
-- **Persistable.js on Supabase** (ready): the same adapter with `data-store="supabase"`. Pick it when the person already has a project, or wants the notes in Postgres. It has no link keys or read keys, so notes there are open to anyone who has the page, and changes arrive within a few seconds, not at once.
+- **Persistable.js on Supabase** (ready): the same adapter with `data-store="supabase"`. Pick it when the person already has a project, or wants the notes in Postgres. It has no link keys, so notes there are open to anyone who has the page, and changes arrive within a few seconds, not at once.
 
 - **Something else** (the host's own database, Firebase, a spreadsheet, an API): the better way is a Persistable.js store, which then works for every project built on Persistable.js and needs nothing changed here: `docs/stores.md` in the `persistablejs` repo has the contract and `stores/supabase.js` there is the worked example. The other way is an adapter for this tool alone. Its contract is in `spec/STORAGE.md` under "Shared stores": an object with `load`, `create`, `update`, `remove`, and ideally `addReply`. Put it in `crittable/backends/<name>.js`, modelled on `crittable/backends/persistable.js`, and load it with `data-backend="<name>"` on the script tag. Add a `backends/<name>/SETUP.md` and a verify script like the one in `backends/persistable/`.
 

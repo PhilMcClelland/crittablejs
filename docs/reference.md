@@ -69,8 +69,7 @@ All optional, all on the tool's own `<script>` tag.
 | `data-store` | Which Persistable.js store: the Worker unless set; `supabase` for a Supabase project. |
 | `data-api-key` | With `data-store="supabase"`, the project's publishable key. |
 | `data-key` | Worker only. `link` keeps the notes among people who have the page's link; or a fixed key, for a page behind a sign-in. |
-| `data-read` | Worker only. A read key: everyone reads, people whose link has the key write. |
-| `data-token-url` | Worker only. An address on the page's own site that vouches for the visitor: it decides which notes they share, their name, and whether they may write. Not with `data-key`, `data-read` or `data-space`. |
+| `data-token-url` | Worker only. An address on the page's own site that vouches for the visitor: it decides which notes they share, their name, and whether they may write. Not with `data-key` or `data-space`. |
 | `data-space` | Which set of notes. The page's origin unless set. |
 | `data-poll` | Milliseconds between asks: on Supabase always, on the Worker only while its live connection is down. 4000 unless set. |
 

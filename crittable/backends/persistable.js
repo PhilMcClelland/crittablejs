@@ -8,17 +8,17 @@
    Options (from the loader's script tag, or window.CRITTABLE_BACKEND before this file runs):
      url    the store's address
      store  which of Persistable.js's stores: "worker" unless set. "supabase" takes apiKey (the publishable key) too,
-            and has no key or read: notes there are open to anyone who has the page.
+            and has no key: notes there are open to anyone who has the page.
      space  which set of notes this page belongs to. Defaults to the page's origin.
      key    "link": only people who open the page's link reach the notes (the key rides after the # in it; the first
             visitor's address bar becomes the link). Or a fixed key, for a page that is itself behind a sign-in.
             Without one, anyone who finds the store can read and add. See docs/access.md in the persistablejs repository.
-     read   a read key, for a public page: everyone who opens it sees the notes, and only people whose link carries the
-            key (use key: "link" with it) can add or change them. `node readkey.mjs --new` in the persistablejs repo makes a pair.
+     read   removed (read keys left Persistable.js in 0.3.0). It is still passed on, so a page that sets it hears
+            Persistable.js refuse it rather than quietly losing its circle.
      poll   how often to ask while the live connection is down, in ms (default 4000)
      tokenUrl  an address on the page's own site that answers with a Persistable.js token for the visitor it has let
             in (docs/access.md in the persistablejs repository). The token says which space they are in, who they
-            are, and whether they may write, so it goes with no key, read or space. The Worker only. It is asked with
+            are, and whether they may write, so it goes with no key or space. The Worker only. It is asked with
             the site's own cookies. A visitor the site turns away (401 or 403) keeps their notes in their own
             browser, and nothing is said about it. Or `token`, a function that returns one, for a page that sets
             the backend up itself: then use CrittablePersistable(opt).ready(), which resolves to the backend. */
@@ -115,7 +115,7 @@
     var who = function (x) { var d = { v: x.v || 1, text: x.text, authorName: x.authorName }; if (x.authorAvatar) d.authorAvatar = x.authorAvatar; return d; };
     var out = {
       shared: true,
-      /* the page carries a read key and this visitor's link carries no key: they may look, and nothing else */
+      /* the visitor's token only reads: they may look, and nothing else */
       readOnly: !!db.readOnly,
       poll: Number(opt.poll) || 4000,
       space: db.space,

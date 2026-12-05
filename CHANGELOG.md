@@ -2,6 +2,13 @@
 
 A page runs the version its script tag names (the `@v…` in a hosted address), or the version of the folder that was copied. `data-version` on the tool's element says which.
 
+## 0.4.0
+
+`data-read` no longer works: read keys left Persistable.js in 0.3.0. A page that still sets it is told so by Persistable.js, rather than quietly giving each visitor an empty set of notes. Circles (`data-key="link"`) and tokens (`data-token-url`) are unchanged, and existing circles keep their notes.
+
+- Carries Persistable.js 0.3.0 (`crittable/vendor/`).
+- A read-only visitor now comes only from a token that only reads.
+
 ## 0.3.5
 
 - Opening a note from its row, `J` / `K` or a link brings its element into sight in steps: an element inside `hidden="until-found"` is shown as the browser shows one for find-in-page (`beforematch`); then the page is asked, with a `crittable:reveal` event on the element that it can answer with `event.waitUntil(promise)` or `preventDefault()`; then an element in the page's flow is scrolled to; then an element in a fixed layer is brought back by scrolling to where the page was when the note was written. `docs/reference.md`, "Bringing a note into sight". Notes written before 0.3.5 do not have that last place and skip the last step.

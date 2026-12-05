@@ -1,4 +1,4 @@
-/*! Persistable.js 0.3.0 store: Supabase · MIT · (c) 2026 Phil McClelland · https://github.com/PhilMcClelland/persistablejs */
+/*! Persistable.js 0.4.1 store: Supabase · MIT · (c) 2026 Phil McClelland · https://github.com/PhilMcClelland/persistablejs */
 /* Persistable.js, kept in a Supabase project in place of a Cloudflare Worker. Load it after persistable.js:
 
      <script src="persistable.js"></script>
@@ -12,10 +12,9 @@
    public), space, poll (how often to ask what changed, in ms; 4000 unless set).
 
    How it differs from the Worker. People are signed in anonymously (no account, no redirect), and the session is kept
-   in localStorage under "persistable.supabase.<url>". There is no live connection: the client asks every few seconds
-   which collections changed, so watch() hears a collection's name without what changed in it, and subscribe() calls
-   onResync. There are no link keys yet: passing `key` is refused, so a page cannot think it is private when it is
-   not. Values are kept as the text that was sent, so a number too big for a page (1e400) reads
+   in localStorage under "persistable.supabase.<url>". Changes are pushed over Supabase Realtime, saying which
+   object changed but not what it holds, so the client fetches it (or, where Realtime cannot be had, asks every few
+   seconds which collections changed). Keys (circles) and tokens work as with the Worker; with a token nobody signs in. Values are kept as the text that was sent, so a number too big for a page (1e400) reads
    back as Infinity, where the Worker would have stored null. Talks to the project over plain HTTPS; no SDK. */
 (function (root) {
   'use strict';
@@ -25,9 +24,8 @@
   Persistable.stores.supabase = function (opt, kit) {
     /* the dashboard shows the address in several forms (with /rest/v1/ on the end, for one); only the origin is wanted */
     var url = String(opt.url || '').trim().replace(/^(https?:\/\/[^\/?#]+).*$/i, '$1'), apiKey = opt.apiKey;
-    var space = kit.space, box = kit.storage, mark = kit.mark, SLOT = 'persistable.supabase.' + url;
+    var space = kit.space, tix = kit.token, box = kit.storage, mark = kit.mark, SLOT = 'persistable.supabase.' + url;
     if (!url || !apiKey) throw new Error('persistable supabase: url and apiKey are required');
-    if (opt.key) throw new Error('persistable supabase: this store has no link keys');
     /* the session token rides on every request, so over plain http anyone on the way could read it and act as this person.
        A project on this machine (the Supabase CLI serves one over http) is the exception */
     if (!/^https:\/\//i.test(url) && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(url)) throw new Error('persistable supabase: the project URL must start with https://');
@@ -104,17 +102,126 @@
     }
 
     /* ---- the database: seven functions, each given one value that names the space; the table itself cannot be read directly ---- */
+    /* With a key, the project is asked once, before anything else, whether it names circles. A project on a
+       stores/supabase.sql from before 0.4.0 would ignore the key and keep the circle's data in the open space, where
+       anyone can read it, and the page would never know; so every call is refused instead, saying why. */
+    var circled = null;
     function call(fn, args, what) {
+      if (kit.key() && !tix) {
+        if (!circled) circled = plain('me', {}, 'whoami').then(function (me) {
+          if (!me || me.keys !== true) throw new Error('persistable supabase: this project\'s stores/supabase.sql is older than 0.4.0 and would ignore the key, leaving the data open to anyone; run the current stores/supabase.sql in it');
+          return me;
+        });
+        circled.then(null, function () { circled = null; });   // a project that did not answer is asked again next time
+        return circled.then(function (me) { return fn === 'me' ? me : plain(fn, args, what); });
+      }
+      return plain(fn, args, what);
+    }
+    function plain(fn, args, what) {
+      var wait = fn === 'list' ? 120000 : 30000, rpc = '/rest/v1/rpc/persistable_' + fn;
+      /* With a token from the page's own site, nobody signs in: the token says the space and the person, and goes with
+         the publishable key alone, so a refusal (401) can only be the token's, and the site is asked for another. */
+      if (tix) {
+        var go = function (refused) {
+          return tix.get(refused).then(function (t) {
+            return ask(rpc, {}, Object.assign({ space: t.space, token: t.token }, args), wait).then(function (r) {
+              return tix.heard(t, r.status, refused) ? go(t.token) : r;
+            });
+          });
+        };
+        return go().then(function (r) { if (!r.ok) throw refused(what, r); return r.json; });
+      }
       /* the whole request is one value, which the function measures before it looks inside */
-      var send = function (s) { return ask('/rest/v1/rpc/persistable_' + fn, { Authorization: 'Bearer ' + s.access }, Object.assign({ space: space }, args), fn === 'list' ? 120000 : 30000); };
+      var send = function (s) { return ask(rpc, { Authorization: 'Bearer ' + s.access }, Object.assign(kit.key() ? { space: space, key: kit.key() } : { space: space }, args), wait); };
       return signedIn().then(send).then(function (r) {
         /* the project no longer takes this token though it had time left (a signing key changed, say): renew it once and ask again */
         if (r.status !== 401 || !session) return r;
         session.until = 0; return signedIn().then(send);
       }).then(function (r) { if (!r.ok) throw refused(what, r); return r.json; });
     }
+    /* ---- live changes, over Supabase Realtime: a private channel named by persistable_me, joined with the
+       publishable key (the Phoenix protocol, JSON, no SDK), on which only the database can send. It says which object
+       changed, never what it now holds: a create or an update is fetched, a delete is told as it is, and a clear has
+       the collection read again.
+       While Realtime cannot be had (no WebSocket, a project on an older stores/supabase.sql, Realtime turned off, the
+       line down), the client asks pulse() every few seconds instead, says so once in the console, and goes on trying
+       Realtime, less often each time. ---- */
+    var Socket = opt.WebSocket === undefined ? root.WebSocket : opt.WebSocket;
+    function listen(ear) {
+      var ws = null, off = false, timer = null, beat = null, wait = 2000, polling = null, said = false, ref = 0, owed = null;
+      /* while the live line is down, ask instead; it stops once the line is up again */
+      function ask(why) {
+        if (off || polling) return;
+        if (!said && root.console) { said = true; root.console.info('persistable supabase: live changes are not available (' + why + '); asking every few seconds until they are'); }
+        polling = kit.poll(ear);
+      }
+      function quiet() { if (polling) { var p = polling; polling = null; p(); } }
+      function retry(why) {
+        if (off) return;
+        ask(why);
+        clearTimeout(timer); timer = setTimeout(open, wait); wait = Math.min(wait * 2, 300000);
+      }
+      function open() {
+        if (off) return;
+        call('me', {}, 'whoami').then(function (me) {
+          if (off) return;
+          if (!me || typeof me.topic !== 'string') { ask('the project is on an older stores/supabase.sql'); return; }   // asked for good: there is no channel to wait for
+          var mine, topic = 'realtime:' + me.topic, up = false;
+          try { mine = ws = new Socket(url.replace(/^http/, 'ws') + '/realtime/v1/websocket?apikey=' + encodeURIComponent(apiKey) + '&vsn=1.0.0'); } catch (_) { retry('no connection to Realtime'); return; }
+          var say = function (o) { try { mine.send(JSON.stringify(o)); } catch (_) { /* closing */ } };
+          var end = function () { try { mine.close(); } catch (_) { /* gone */ } };
+          /* a line that opens and never answers the join is closed, so the page asks instead of hearing nothing */
+          var joining = null;
+          mine.onopen = function () { joining = setTimeout(end, 10000); say({ topic: topic, event: 'phx_join', payload: { config: { broadcast: { self: false, ack: false }, presence: { key: '' }, private: true } }, ref: String(++ref), join_ref: '1' }); };
+          mine.onmessage = function (e) {
+            if (mine !== ws) return;
+            var m = null; try { m = JSON.parse(String(e.data)); } catch (_) { return; }
+            if (!m) return;
+            if (m.topic === 'phoenix') { if (m.ref === owed) owed = null; return; }   // a heartbeat answered
+            if (m.event === 'phx_reply' && !up) {
+              if (!m.payload || m.payload.status !== 'ok') { end(); return; }   // refused (Realtime turned off, say)
+              clearTimeout(joining); up = true; wait = 2000; quiet(); mark(true); ear.state(true);
+              /* a line can stay open and carry nothing (a network that dropped it without saying): a heartbeat still
+                 unanswered when the next is due means it is gone, so it is closed, and opened again */
+              beat = setInterval(function () {
+                if (owed) { end(); return; }
+                owed = String(++ref); say({ topic: 'phoenix', event: 'heartbeat', payload: {}, ref: owed });
+              }, 25000);
+              return;
+            }
+            if (m.event === 'phx_error' || m.event === 'phx_close') { end(); return; }
+            if (m.event !== 'broadcast' || !m.payload || m.payload.event !== 'change') return;
+            var w = m.payload.payload;
+            if (!w || typeof w.collection !== 'string') return;
+            /* a create or update names its object, which the client fetches; a delete is as it says; a clear is "read it again" */
+            if ((w.op === 'create' || w.op === 'update' || w.op === 'delete') && typeof w.id === 'string') ear.change(w.collection, { collection: w.collection, op: w.op, id: w.id });
+            else ear.change(w.collection);
+          };
+          mine.onclose = function () {
+            if (mine !== ws) return;
+            clearInterval(beat); clearTimeout(joining); beat = null; ws = null; owed = null;
+            if (up) ear.state(false);
+            retry(up ? 'the line to Realtime closed' : 'Realtime did not take the channel');
+          };
+          mine.onerror = end;
+        }, function () { retry('the project did not answer'); });
+      }
+      if (!Socket) ask('this page has no WebSocket'); else open();
+      return function () {
+        off = true; clearTimeout(timer); clearInterval(beat); quiet();
+        var old = ws; ws = null;
+        try { if (old) old.close(); } catch (_) { /* not open */ }
+      };
+    }
+
     return {
-      me: function () { return call('me', {}, 'whoami'); },
+      listen: listen,
+      keys: true,   // the key goes with every request, and the project names the circle from it
+      token: true,   // and so does a token: the project checks it as worker.js does
+      told: tix ? function () { return tix.get(); } : undefined,
+      says: tix ? tix.says : undefined,
+      /* with a token, the person's name is the one the site put in it, as with the Worker */
+      me: function () { return call('me', {}, 'whoami').then(function (me) { var h = tix && tix.held(); if (me && h && h.name !== null) me.name = h.name; return me; }); },
       /* a collection comes a page at a time (about a megabyte), so that a big one is never held whole by the database */
       list: function (name) {
         var all = [], turn = function (after, left) {

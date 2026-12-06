@@ -1,4 +1,4 @@
-/*! Persistable.js 0.5.0 client · MIT · (c) 2026 Phil McClelland · https://github.com/PhilMcClelland/persistablejs */
+/*! Persistable.js 0.6.0 client · MIT · (c) 2026 Phil McClelland · https://github.com/PhilMcClelland/persistablejs */
 /* Persistable.js: a shared JSON object store for prototypes, behind one script tag.
    This is the browser client: one interface, whichever store the objects are kept in. The store it comes with is
    worker.js in the same repo (PhilMcClelland/persistablejs), deployed once to the host's own Cloudflare account, with
@@ -150,7 +150,7 @@
     opt = opt || {};
     var pick = opt.store == null ? 'worker' : opt.store;
     var build = typeof pick === 'function' ? pick : (typeof pick === 'string' && Object.prototype.hasOwnProperty.call(make.stores, pick)) ? make.stores[pick] : null;
-    if (!build) throw new Error('persistable: no store named "' + pick + '" is loaded (its file goes after persistable.js)');
+    if (!build) throw new Error('persistable: no store named "' + pick + '" is loaded: add <script src=".../stores/' + pick + '.js"></script> after persistable.js');
     /* a page with no real site (opened from a file, or in a sandboxed frame) has an origin of "null" in one browser and
        "file://" in another: anything that is not a web address counts as none */
     var origin = root.location && root.location.origin, space = String(opt.space || (/^http/.test(origin || '') ? origin : 'default'));
@@ -606,6 +606,6 @@
   }
 
   make.stores = { worker: worker };
-  make.version = '0.5.0';   // the same as in the first line of this file, for a page (or a person) to ask which copy this is
+  make.version = '0.6.0';   // the same as in the first line of this file, for a page (or a person) to ask which copy this is
   root.Persistable = make;
 })(typeof window !== 'undefined' ? window : globalThis);

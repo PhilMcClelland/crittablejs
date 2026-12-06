@@ -2,6 +2,10 @@
 
 A page runs the version its script tag names (the `@v…` in a hosted address), or the version of the folder that was copied. `data-version` on the tool's element says which.
 
+## Unreleased
+
+- Carries Persistable.js 0.7.0. In a group reached by token (`data-token-url`), everyone the site let in is now trusted, as people with a link key always were: the tool still offers edit and delete only on your own notes, but the store no longer refuses someone else's change. A reader (a token that only reads) still cannot write, and groups still cannot see each other's notes.
+
 ## 0.5.0
 
 Carries Persistable.js 0.4.1. On Supabase, notes now work as on the Worker: `data-key` (link circles), `data-token-url`, and changes pushed at once over Supabase Realtime, with asking every few seconds only while that connection is down. Run the `stores/supabase.sql` from Persistable.js 0.4.0 in the project first: with `data-key`, a project still on an older one is refused, with a console message, rather than leaving the notes open to anyone. With a token, nobody is signed in to Supabase anonymously. On Supabase, a page's `connect-src` needs the project's `wss://` address as well as `https://` (`docs/page-footprint.md`).

@@ -2,9 +2,11 @@
 
 A page runs the version its script tag names (the `@v…` in a hosted address), or the version of the folder that was copied. `data-version` on the tool's element says which.
 
-## Unreleased
+## 0.6.0
 
-- Carries Persistable.js 0.7.0. In a group reached by token (`data-token-url`), everyone the site let in is now trusted, as people with a link key always were: the tool still offers edit and delete only on your own notes, but the store no longer refuses someone else's change. A reader (a token that only reads) still cannot write, and groups still cannot see each other's notes.
+Carries Persistable.js 0.8.0. Notes look and work as before; what changes is who the store lets change a note in a group reached by token.
+
+- Carries Persistable.js 0.8.0 (0.7.0's rule below; 0.8.0's Worker also lets go of a listener gone quiet, which the tool's own connection never is: it pings every 30 seconds). In a group reached by token (`data-token-url`), everyone the site let in is now trusted, as people with a link key always were: the tool still offers edit and delete only on your own notes, but the store no longer refuses someone else's change. A reader (a token that only reads) still cannot write, and groups still cannot see each other's notes.
 
 ## 0.5.0
 

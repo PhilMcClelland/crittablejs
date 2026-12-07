@@ -1,4 +1,4 @@
-/*! Persistable.js 0.9.0 client · MIT · (c) 2026 Phil McClelland · https://github.com/PhilMcClelland/persistablejs */
+/*! Persistable.js 0.10.0 client · MIT · (c) 2026 Phil McClelland · https://github.com/PhilMcClelland/persistablejs */
 /* Persistable.js: a shared JSON object store for prototypes, behind one script tag.
    This is the browser client: one interface, whichever store the objects are kept in. The store it comes with is
    worker.js in the same repo (PhilMcClelland/persistablejs), deployed once to the host's own Cloudflare account, with
@@ -77,7 +77,8 @@
    Not with key or space: the token says both. Your server signs the token with the
    secret it shares with the store (token.mjs in the persistablejs repo does it; docs/access.md has the whole of it).
    The client asks for a new one shortly before the old runs out. A space reached by token is its own: nobody reaches
-   it without a token from your site, and inside it only an object's creator can change its `data` or delete it.
+   it without a token from your site, and inside it everyone is trusted, as in a circle: anyone may change or delete
+   anything, and each object still records who made it (a token that only reads still only reads).
    await db.ready() waits for the first token; after it db.space is the token's space, db.readOnly says whether the
    token only reads, and db.name is the name your server gave, or null ((await db.me()).name has it too). All three
    follow the latest token. If the function fails (your server says this visitor is not let in), calls reject with
@@ -606,6 +607,6 @@
   }
 
   make.stores = { worker: worker };
-  make.version = '0.9.0';   // the same as in the first line of this file, for a page (or a person) to ask which copy this is
+  make.version = '0.10.0';   // the same as in the first line of this file, for a page (or a person) to ask which copy this is
   root.Persistable = make;
 })(typeof window !== 'undefined' ? window : globalThis);

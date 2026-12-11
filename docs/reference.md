@@ -127,7 +127,7 @@ A note can be left inside a same-origin `<iframe>` with the tool on the page aro
 
 ## Links to one note
 
-`Copy link to this note`, in a note's More options menu, copies an address that opens that note: its page, then `crittable=<note id>` after the `#` (after the store's `k=…` when notes are kept among people with a link, and after a hash route as `#/route?crittable=…`). The part after the `#` never reaches the page's server. Opening it loads the page, takes the link out of the address, brings the note's element into sight as above, and opens the note on its pin. A note that is not there (deleted, or kept somewhere this visitor cannot read) is said in a banner. With notes kept only in the browser, the link opens the note only in that browser.
+`Copy link to this note`, in a note's More options menu on a shared store, copies an address that opens that note: its page, then `crittablejs=<note id>` after the `#` (after the store's `k=…` when notes are kept among people with a link, and after a hash route as `#/route?crittablejs=…`). The part after the `#` never reaches the page's server. Opening it loads the page, takes the link out of the address, brings the note's element into sight as above, and opens the note on its pin. A note that is not there (deleted, or kept somewhere this visitor cannot read) is said in a banner. With notes kept only in the browser, the link opens the note only in that browser.
 
 ## Who is commenting
 

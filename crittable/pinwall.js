@@ -175,10 +175,10 @@
   /* initials from the words of a name, leaving out a part in brackets ("Ben (Gavin's space)" is B) and anything that is not a letter or a digit */
   const initials = s => s.trim().split(/\s+/).map(w => (w.match(/[\p{L}\p{N}]/u) || [''])[0]).join('').slice(0, 2);
   const lettersOf = name => (initials(String(name).replace(/\([^)]*\)?/g, ' ')) || initials(String(name)) || '?').toUpperCase();
-  /* NOTE LINK: an address that opens one note carries crittable=<note id> after the #, beside the store's k= if there is
-     one: #crittable=… on a page, #k=…&crittable=… in a circle, #/route?crittable=… on a page routed by its hash. Like
+  /* NOTE LINK: an address that opens one note carries crittablejs=<note id> after the #, beside the store's k= if there is
+     one: #crittablejs=… on a page, #k=…&crittablejs=… in a circle, #/route?crittablejs=… on a page routed by its hash. Like
      the key, it never reaches the page's server. It is not part of the page: the tool opens the note and takes it out. */
-  const LINKED = /(^#|[?&])crittable=([A-Za-z0-9_-]{1,200})(?=&|$)/;
+  const LINKED = /(^#|[?&])crittablejs=([A-Za-z0-9_-]{1,200})(?=&|$)/;
   const unlinked = hash => hash.replace(LINKED, '$1').replace(/[?&]$/, '').replace('?&', '?').replace('#&', '#').replace(/^#$/, '');
   const whereAmI = () => {
     const { pathname, search, hash } = location;
@@ -1790,7 +1790,8 @@ aside.fail .listing{display:none}
     const pick = fn => () => { cardMenu = false; fn(); };
     const moreMenu = build('div', { class: 'menu', role: 'menu', 'aria-label': 'Note options', hidden: !cardMenu },
       /* MENU.NoteLink: the menu stays open, and the item says "Link copied" for two seconds, as MENU.ShareCopied does */
-      build('button', { type: 'button', role: 'menuitem', 'data-note-link': '1', text: noteCopied === th.id ? 'Link copied' : 'Copy link to this note', on: { click: () => copyNoteLink(th) } }),
+      /* only where others can open it: on a board kept in this browser alone, the link would open the page but never the note */
+      !(SHARED || (spec && spec.shared)) ? null : build('button', { type: 'button', role: 'menuitem', 'data-note-link': '1', text: noteCopied === th.id ? 'Link copied' : 'Copy link to this note', on: { click: () => copyNoteLink(th) } }),
       build('button', { type: 'button', role: 'menuitem', text: 'Mark as unread', disabled: isFresh(th), on: { click: pick(() => markUnread(th.id)) } }),
       build('button', { type: 'button', role: 'menuitem', text: 'Move pin', disabled: READ_ONLY, 'aria-describedby': READ_ONLY ? 'pw-why-not' : null, on: { click: pick(() => startMove(th.id)) } }),
       build('hr'),
@@ -2327,7 +2328,7 @@ aside.fail .listing{display:none}
   const noteLink = th => {
     const u = new URL(th.route, location.href), k = (/(?:^#|[&?\/])k=([A-Za-z0-9_-]{16,200})(?=$|[&\/])/.exec((linkOf() || '').replace(/^[^#]*/, '')) || [])[1];
     const route = /^#[\/!]./.test(u.hash) ? u.hash : '';
-    const extra = (k ? 'k=' + k + '&' : '') + 'crittable=' + encodeURIComponent(th.id);
+    const extra = (k ? 'k=' + k + '&' : '') + 'crittablejs=' + encodeURIComponent(th.id);
     u.hash = route ? route + (route.includes('?') ? '&' : '?') + extra : extra;
     return u.href;
   };
@@ -2898,7 +2899,7 @@ aside.fail .listing{display:none}
       /* PARTS: specimens are made by the product's own builders, with `spec` and the card's state set for the length of one build */
       const as = (th, v, fn) => {
         const saved = [spec, editing, askDelete, editReply, askReply, cardMenu, cardErr, replyDraft, W.selected, W.status[th.id], noteCopied], busy = inFlight.has(th.id);
-        spec = { id: th.id, n: v.n || 4, fresh: !!v.unread, phase: v.phase };
+        spec = { id: th.id, n: v.n || 4, fresh: !!v.unread, phase: v.phase, shared: !!v.shared };
         editing = v.editing ? th.id : null; askDelete = !!v.askDelete; editReply = v.editReply ? th.replies[v.editReply - 1] : null; askReply = v.askReply ? th.replies[v.askReply - 1] : null;
         cardMenu = !!v.menu; noteCopied = v.linkCopied ? th.id : null; cardErr = v.err || ''; replyDraft = v.replyText || ''; if (v.sel) W.selected = th.id; if (v.phase) W.status[th.id] = v.phase; if (v.busy) inFlight.add(th.id);
         try { return fn(); }

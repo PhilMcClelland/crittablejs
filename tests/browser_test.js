@@ -463,18 +463,18 @@ const seeded = fail => `(() => { const rows = [
     await scene('a link to one note opens it on its pin, and the link leaves the address', {}, null, async ({ page, q, place }) => {
       await place('linked note');
       const id = await page.evaluate(() => JSON.parse(localStorage.getItem('crittable.threads')).slice(-1)[0].id);
-      await page.goto('about:blank'); await page.goto(url + '#crittable=' + id); await page.waitForTimeout(1600);
+      await page.goto('about:blank'); await page.goto(url + '#crittablejs=' + id); await page.waitForTimeout(1600);
       assert.strictEqual((await q('.card.thread')).length, 1, 'the linked note is open');
-      assert(!/crittable=/.test(page.url()), 'the link is taken out of the address: ' + page.url());
+      assert(!/crittablejs=/.test(page.url()), 'the link is taken out of the address: ' + page.url());
       await page.locator('.card.thread button[aria-label="More options"]').click(); await page.waitForTimeout(250);
-      assert.strictEqual((await q('.card.thread [data-note-link]', 'el.textContent'))[0], 'Copy link to this note', 'the note\'s menu offers its link');
-      await page.goto('about:blank'); await page.goto(url + '#crittable=no-such-note'); await page.waitForTimeout(1200);
+      assert.strictEqual((await q('.card.thread [data-note-link]')).length, 0, 'a board kept in this browser alone offers no link to one note: nobody else could open it');
+      await page.goto('about:blank'); await page.goto(url + '#crittablejs=no-such-note'); await page.waitForTimeout(1200);
       assert(/could not be found/.test((await q('.note-banner', 'el.textContent'))[0] || ''), 'a link to a missing note says so');
     });
     await scene('a link to a note on a slow store opens the note once the notes are in, not "could not be found"', {},
       `window.CRITTABLE_CONFIG = { backend: { async load() { await new Promise(r => setTimeout(r, 2200)); return [{ id: 'slow1', text: 'slow store note', authorName: 'Ada Vale', authorId: 'u9', created: Date.now() - 6e4, updated: 1, route: '/sample/', resolved: false, replies: [], anchor: { k: 'css', v: '#stall-bread', dx: 10, dy: 10 } }]; },
         async create(t) { return t; }, async update() {}, async remove() {} } };`, async ({ page, q }) => {
-      await page.goto('about:blank'); await page.goto(url + '#crittable=slow1'); await page.waitForTimeout(3600);
+      await page.goto('about:blank'); await page.goto(url + '#crittablejs=slow1'); await page.waitForTimeout(3600);
       assert.strictEqual((await q('.card.thread')).length, 1, 'the linked note opened after the slow load');
       assert(!/could not be found/.test((await q('.note-banner', 'el.textContent'))[0] || ''), 'and nobody was told it could not be found');
     });

@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/tests/gauntlet/fixtures/fixture.css"><title>Links to one note, shared board</title>
+<script>
+/* a shared store, kept in this browser so the runner can read it: the link to one note is offered only where others could open it */
+window.GAUNTLET_CONFIG = { backend: (function () {
+  var K = 'gauntlet-link-shared.threads', all = function () { try { return JSON.parse(localStorage.getItem(K) || '[]'); } catch (_) { return []; } }, put = function (a) { localStorage.setItem(K, JSON.stringify(a)); };
+  return { shared: true,
+    load: async function () { return all(); },
+    create: async function (t) { var a = all(); a.push(t); put(a); return t; },
+    update: async function (id, p) { var a = all(), t = a.find(function (x) { return x.id === id; }); if (t) Object.assign(t, p); put(a); },
+    remove: async function (id) { put(all().filter(function (x) { return x.id !== id; })); } };
+})() };
+</script>
+<script src="/tests/gauntlet/kit.js" data-group="link-shared"></script></head>
+<body>
+<header class="top"><b>Release notes</b></header>
+<main>
+<h1>Release 4.2</h1>
+<p class="summary" data-g="summary">This release moves billing to the new provider and retires the old export.</p>
+<div style="height:1600px"></div>
+<section class="card"><h2>Known issues</h2><p class="issue" data-g="issue">Exports larger than 2 GB time out. A fix is planned for 4.2.1.</p></section>
+<div style="height:600px"></div>
+</main>
+<script src="/crittable/crittable.js"></script>
+</body></html>

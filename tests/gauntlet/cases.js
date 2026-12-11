@@ -141,9 +141,9 @@ add('base-href/jump-cross-page', 'with <base href> set, opening a note from anot
 });
 
 /* ---------- links to one note ---------- */
-const linkTo = (route, id) => { const u = new URL(route, 'http://x'); const h = /^#[\/!]./.test(u.hash) ? u.hash + (u.hash.includes('?') ? '&' : '?') : '#'; return u.pathname + u.search + h + 'crittable=' + id; };
+const linkTo = (route, id) => { const u = new URL(route, 'http://x'); const h = /^#[\/!]./.test(u.hash) ? u.hash + (u.hash.includes('?') ? '&' : '?') : '#'; return u.pathname + u.search + h + 'crittablejs=' + id; };
 const fresh = async (t, p) => { await t.page.goto('about:blank'); await t.go(p); };   // a full load, as opening the link in a new tab
-const clean = t => t.check(!/crittable=/.test(t.url()), 'the address still carries the link: ' + t.url());
+const clean = t => t.check(!/crittablejs=/.test(t.url()), 'the address still carries the link: ' + t.url());
 add('link/open-page', 'opening a link to a note loads its page, opens the note on its pin, and takes the link out of the address', async t => {
   await t.go(F + 'mpa/about.html'); const n = await t.place('mission');
   await fresh(t, linkTo(F + 'mpa/about.html', n.id)); await t.opened(n); clean(t); await t.on(n);
@@ -152,7 +152,7 @@ add('link/far-down', 'a link to a note far down the page scrolls to it', async t
   await t.go(F + 'link/'); const n = await t.place('issue');
   await fresh(t, linkTo(F + 'link/', n.id)); await t.opened(n); clean(t); t.check(await t.visible('issue'), 'the note\'s element was not brought into view'); await t.on(n);
 });
-add('link/hash-route', 'a link to a note on a hash route (#/accounts/9?crittable=…) opens it and leaves the route alone', async t => {
+add('link/hash-route', 'a link to a note on a hash route (#/accounts/9?crittablejs=…) opens it and leaves the route alone', async t => {
   await t.go(F + 'spa-hash/#/accounts/9'); const n = await t.place('balance');
   await fresh(t, linkTo(F + 'spa-hash/#/accounts/9', n.id)); await t.opened(n); clean(t);
   t.check(/#\/accounts\/9$/.test(t.url()), 'the route was changed: ' + t.url()); await t.on(n);
@@ -164,11 +164,11 @@ add('link/deep-route', 'a link to a note on a deep pushState route opens it', as
 add('link/same-tab', 'a link pasted into the address of the tab already on the page (a hash change, no load) opens the note', async t => {
   await t.go(F + 'spa-hash/#/accounts/9'); const n = await t.place('balance');
   await t.page.click('header a[href="#/accounts"]'); await t.wait(600);
-  await t.page.evaluate(h => { location.hash = h; }, '#/accounts/9?crittable=' + n.id); await t.wait(1200);
+  await t.page.evaluate(h => { location.hash = h; }, '#/accounts/9?crittablejs=' + n.id); await t.wait(1200);
   await t.opened(n); clean(t); await t.on(n);
 });
-add('link/copy', '"Copy link to this note" in the note\'s menu copies a link that opens it', async t => {
-  await t.go(F + 'link/'); const n = await t.place('summary');
+add('link/copy', '"Copy link to this note" in the note\'s menu, on a shared board, copies a link that opens it', async t => {
+  await t.go(F + 'link/shared.html'); const n = await t.place('summary');
   await t.openFromList(n); await t.panel(false);   // the note stays open; only the list is shut
   await t.page.locator('pin-note-board .card.thread button[aria-label="More options"]').click(); await t.wait(300);
   const item = t.page.locator('pin-note-board .card.thread [data-note-link]');
@@ -176,12 +176,12 @@ add('link/copy', '"Copy link to this note" in the note\'s menu copies a link tha
   await item.click(); await t.wait(400);
   t.check(/Link copied/.test(await item.textContent()), 'the item does not say the link was copied');
   const link = await t.page.evaluate(() => navigator.clipboard.readText());
-  t.check(/crittable=/.test(link), 'the clipboard holds ' + link);
+  t.check(/crittablejs=/.test(link), 'the clipboard holds ' + link);
   await t.page.goto('about:blank'); await t.page.goto(link); await t.wait(1500);
   await t.opened(n); clean(t);
 }, { context: { permissions: ['clipboard-read', 'clipboard-write'] } });
 add('link/missing', 'a link to a note that is not there says so', async t => {
-  await fresh(t, F + 'link/#crittable=no-such-note'); await t.wait(800); clean(t);
+  await fresh(t, F + 'link/#crittablejs=no-such-note'); await t.wait(800); clean(t);
   const said = await t.page.evaluate(() => { const b = document.querySelector('pin-note-board').shadowRoot.querySelector('.note-banner'); return b ? b.textContent : ''; });
   t.check(/could not be found/.test(said), 'nothing said (banner: "' + said + '")');
 });

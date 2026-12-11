@@ -123,11 +123,11 @@
       "group": "routing",
       "title": "Links to one note",
       "path": "/tests/gauntlet/fixtures/link/",
-      "why": "An address that opens one note: crittable=<id> after the #, beside the store's k= when there is one. The tool opens the note and takes the link out of the address. The automated cases also open links on the multi-page, hash-routed and pushState fixtures.",
+      "why": "An address that opens one note: crittablejs=<id> after the #, beside the store's k= when there is one. The tool opens the note and takes the link out of the address. The automated cases also open links on the multi-page, hash-routed and pushState fixtures.",
       "steps": [
-        "Leave a note on the Known issues paragraph. Open it, choose More options, then 'Copy link to this note': the item says 'Link copied'.",
-        "Paste the link into a new tab: the page scrolls to the paragraph and opens the note; the address no longer carries crittable=.",
-        "Open /tests/gauntlet/fixtures/link/#crittable=nope: a banner says the note could not be found."
+        "Open /tests/gauntlet/fixtures/link/shared.html (a shared board). Leave a note on the Known issues paragraph. Open it, choose More options, then 'Copy link to this note': the item says 'Link copied'. On this plain page (a board kept in one browser) the menu has no such item.",
+        "Paste the link into a new tab: the page scrolls to the paragraph and opens the note; the address no longer carries crittablejs=.",
+        "Open /tests/gauntlet/fixtures/link/#crittablejs=nope: a banner says the note could not be found."
       ]
     },
     {

@@ -100,6 +100,10 @@
     if (a.sy != null) { const n = Number(a.sy); if (Number.isFinite(n) && n >= 0 && n <= 1) a.sy = n; else delete a.sy; }
     if (a.tag == null) delete a.tag;
     if (!words(a.was, 80)) delete a.was;
+    if (a.fr != null) {
+      if (!Array.isArray(a.fr) || !a.fr.length || a.fr.length > 3 || !a.fr.every(way)) return false;   // a frame that cannot be read must not leave the note on the page around it
+      a.fr = a.fr.map(f => { const o = { k: f.k, v: f.v }; if (f.tag != null) o.tag = f.tag; return o; });
+    }
     if (a.in != null) {
       if (!Array.isArray(a.in) || !a.in.length || a.in.length > 4 || !a.in.every(way)) return false;   // a host that cannot be read must not leave the note on whatever matches in the page
       a.in = a.in.map(h => { const o = { k: h.k, v: h.v }; if (h.tag != null) o.tag = h.tag; if (words(h.was, 80)) o.was = h.was;
@@ -228,7 +232,9 @@
   };
   const halt = evt => { evt.preventDefault(); evt.stopPropagation(); };
   /* the element really under the pointer, inside a web component's open shadow root too (evt.target stops at its host) */
-  const deepTarget = evt => { const n = evt.composedPath()[0]; return n instanceof Element ? n : evt.target instanceof Element ? evt.target : null; };
+  /* nodeType, not instanceof Element: a node from a frame belongs to the frame's own Element */
+  const isEl = n => !!n && (n.nodeType === 1 || (typeof Element !== 'undefined' && n instanceof Element));
+  const deepTarget = evt => { const n = evt.composedPath()[0]; return isEl(n) ? n : isEl(evt.target) ? evt.target : null; };
 
   /* ---------- anchors ---------- */
   const FLAKY = /(^|[-_])(hover|active|open|opened|focus|focused|selected|show|shown|visible|hidden|is-|has-)|\d{3,}|^css-|^sc-|^_|[a-z]_[A-Za-z0-9]{5,}$/i;
@@ -309,7 +315,7 @@
   const fits = (a, e) => (typeof a.was !== 'string' || firstWords(e) === a.was) && (!a.ctx || (p => !!p && firstWords(p) === a.ctx.was)(upFrom(e, a.ctx.up)));
   const seek = a => {
     let hit = seekOne(a);
-    return hit || (a.alt || []).filter(s => !POSITIONAL.test(s.v)).reduce((found, spare) => found || seekOne(Object.assign({}, spare, { was: a.was, ctx: a.ctx, in: a.in })), null);
+    return hit || (a.alt || []).filter(s => !POSITIONAL.test(s.v)).reduce((found, spare) => found || seekOne(Object.assign({}, spare, { was: a.was, ctx: a.ctx, in: a.in, fr: a.fr })), null);
   };
   /* An element inside a web component lives in the component's shadow root, where the document's selectors cannot reach.
      Its place then names the hosts on the way in (in: outermost first, each described where it lives) and describes the
@@ -325,9 +331,17 @@
   };
   const rootsOf = a => {
     let roots = [document];
+    /* through same-origin frames first (fr: outermost first, each described in the document around it) */
+    for (const f of a.fr || []) roots = choose(f, matchesIn(f, roots)).map(e => { try { return e.contentDocument; } catch (_) { return null; } }).filter(d => d && d.body);
     for (const h of a.in || []) roots = choose(h, matchesIn(h, roots)).map(e => e.shadowRoot).filter(Boolean);
     return roots;
   };
+  /* FRAMES: an element in a same-origin <iframe> lives in the frame's own document. Its box is measured from the frame's
+     window, so the frame's place on the page (its box, border and padding, frame inside frame) is added to it. */
+  const frameOf = elm => { const d = elm && elm.ownerDocument; if (!d || d === document) return null; try { return (d.defaultView && d.defaultView.frameElement) || null; } catch (_) { return null; } };
+  const framesOf = elm => { const out = []; for (let f = frameOf(elm); f; f = frameOf(f)) out.unshift(f); return out; };
+  const frameInset = f => { const r = rectOf(f), cs = f.ownerDocument.defaultView.getComputedStyle(f); return { x: r.left + f.clientLeft + (parseFloat(cs.paddingLeft) || 0), y: r.top + f.clientTop + (parseFloat(cs.paddingTop) || 0), w: f.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0), h: f.clientHeight - (parseFloat(cs.paddingTop) || 0) - (parseFloat(cs.paddingBottom) || 0) }; };
+  const rectOf = elm => { const b = elm.getBoundingClientRect(), f = frameOf(elm); if (!f) return b; const o = frameInset(f); return new DOMRect(b.left + o.x, b.top + o.y, b.width, b.height); };
   const hostsOf = elm => { const out = []; if (typeof elm.getRootNode !== 'function') return out; for (let r = elm.getRootNode(); r && r.host; r = r.host.getRootNode()) out.unshift(r.host); return out; };
   const matchesOf = a => {
     if (a.k === 'text') return withText(a.tag, a.v);
@@ -386,7 +400,7 @@
      An image, an SVG or a canvas stretches its picture instead, and a box under a CSS transform scale is drawn bigger or
      smaller than its layout; there the offset is stretched with it. So a place keeps the element's size (w, h) when it is
      a picture, and the transform scale it was drawn at (ts) when that is not 1. */
-  const pictured = elm => (typeof SVGElement !== 'undefined' && elm instanceof SVGElement) || VISUALS.has(elm.tagName.toUpperCase());
+  const pictured = elm => elm.namespaceURI === 'http://www.w3.org/2000/svg' || VISUALS.has(elm.tagName.toUpperCase());
   const drawnScale = (elm, b) => elm.offsetWidth > 0 ? b.width / elm.offsetWidth : 1;
   const sizeUp = (a, elm, b) => {
     delete a.w; delete a.h; delete a.ts;
@@ -399,9 +413,11 @@
     const k = drawnScale(elm, b) / (a.ts || 1);
     return Math.abs(k - 1) > 0.01 ? [k, k] : [1, 1];
   };
+  const frameRungs = frames => frames.map(f => within(f.ownerDocument, () => { const [r] = ladderOf(f); return r.tag ? { k: r.k, v: r.v, tag: r.tag } : { k: r.k, v: r.v }; }));
   const dropAnchor = (elm, x, y) => {
-    const field = elm.getBoundingClientRect();
-    const hosts = hostsOf(elm), home = hosts.length ? elm.getRootNode() : document;
+    const field = rectOf(elm);
+    const frames = framesOf(elm), base = elm.ownerDocument || document;
+    const hosts = hostsOf(elm), home = hosts.length ? elm.getRootNode() : base;
     const [first, ...rest] = within(home, () => ladderOf(elm));
     const a = Object.assign(first, { dx: Math.round(x - field.left), dy: Math.round(y - field.top) });
     delete a.score;   // how the description was chosen, not part of the place
@@ -411,9 +427,11 @@
        the page's scroll range, which survives a window of another size better than pixels do */
     { const range = scrollRange(); if (range > 0 && inFixed(elm)) a.sy = Math.round(scrollY / range * 1e4) / 1e4; }
     if (hosts.length) {
-      a.in = hosts.map((h, i) => within(i ? hosts[i - 1].shadowRoot : document, () => { const [r] = ladderOf(h); delete r.score; if (r.k === 'css') r.v = r.v.replace(/:nth-of-type\(\d+\)/g, '');   /* a host is looked inside whatever its position: the element's own words choose */ tellApart(h, r); return r.tag ? { k: r.k, v: r.v, tag: r.tag, was: r.was, ctx: r.ctx } : { k: r.k, v: r.v, was: r.was, ctx: r.ctx }; }));
+      a.in = hosts.map((h, i) => within(i ? hosts[i - 1].shadowRoot : base, () => { const [r] = ladderOf(h); delete r.score; if (r.k === 'css') r.v = r.v.replace(/:nth-of-type\(\d+\)/g, '');   /* a host is looked inside whatever its position: the element's own words choose */ tellApart(h, r); return r.tag ? { k: r.k, v: r.v, tag: r.tag, was: r.was, ctx: r.ctx } : { k: r.k, v: r.v, was: r.was, ctx: r.ctx }; }));
+      if (frames.length) a.fr = frameRungs(frames);
       tellApart(elm, a, matchesIn(a, rootsOf(a)));
-    } else tellApart(elm, a);
+    } else if (frames.length) { a.fr = frameRungs(frames); tellApart(elm, a, matchesIn(a, rootsOf(a))); }
+    else tellApart(elm, a);
     const sure = rest.filter(r => !POSITIONAL.test(r.v));
     if (sure.length) a.alt = sure.slice(0, SPARES).map(r => r.tag ? { k: r.k, v: r.v, tag: r.tag } : { k: r.k, v: r.v });
     const picked = grabSelection(elm);
@@ -1093,6 +1111,7 @@ aside.fail .listing{display:none}
     else { const cs = getComputedStyle(elm); ok = cs.display !== 'none' && cs.visibility !== 'hidden' && +cs.opacity > 0; }
     if (ok) { const b = elm.getBoundingClientRect(); ok = b.width > 0 && b.height > 0; }
     if (ok) ok = !clippedAway(elm);
+    if (ok) { const f = frameOf(elm); if (f) ok = isShown(f); }   // an element in a frame is shown only while its frame is
     seenMemo.set(elm, { at: clock(), ok });
     return ok;
   };
@@ -1107,7 +1126,7 @@ aside.fail .listing{display:none}
      element that takes no clicks (pointer-events: none), which the question passes through even where it is plainly in
      sight. The answer is kept for a quarter of a second, wherever the pin moves meanwhile: asking is the costly part,
      and an element scrolled along with its pin is rarely covered by the scroll. */
-  const coverMemo = new WeakMap();
+  const coverMemo = new WeakMap(), frameKeys = new WeakMap();   // keyed by the pin; frameKeys gives the pin's frame its own key
   const isOursEl = n => n.localName === OPTS.tagName || n.localName === OPTS.tagName + '-editor';
   const SOLID = new Set(['IMG', 'VIDEO', 'CANVAS', 'IFRAME', 'SVG', 'OBJECT', 'EMBED', 'INPUT', 'TEXTAREA', 'SELECT', 'PICTURE']);
   const seeThrough = n => {
@@ -1124,6 +1143,16 @@ aside.fail .listing{display:none}
     const memo = coverMemo.get(key), now = clock();
     if (memo && memo.elm === elm && now - memo.at < 250) return memo.no;
     let no = false;
+    const fr = frameOf(elm);
+    if (fr) {
+      /* in a frame: the spot must be inside the frame's window, the page must reach the frame there, and the frame's own
+         document must reach the element */
+      const o = frameInset(fr), ix = x - o.x, iy = y - o.y;
+      if (ix < 0 || iy < 0 || ix >= o.w || iy >= o.h) no = true;
+      else { if (!frameKeys.has(key)) frameKeys.set(key, {}); const outer = isCovered(frameKeys.get(key), fr, x, y, rectOf(fr)); if (outer) no = true;
+        else { const top = elm.ownerDocument.elementsFromPoint(ix, iy).find(n => !isOursEl(n)); no = !!top && !(top === elm || elm.contains(top) || holds(top, elm)); } }
+      coverMemo.set(key, { elm, at: now, no }); return no;
+    }
     if (getComputedStyle(elm).pointerEvents !== 'none') {
       const home = typeof elm.getRootNode === 'function' ? elm.getRootNode() : document;   // inside a shadow root, the document only sees its host
       const stack = (typeof home.elementsFromPoint === 'function' ? home : document).elementsFromPoint(x, y);
@@ -1186,9 +1215,9 @@ aside.fail .listing{display:none}
     if (!litNow) return;
     const elm = litNow.el;
     if (!elm.isConnected) { unlit(); return; }
-    const b = elm.getBoundingClientRect();
+    const b = rectOf(elm);
     let l = b.left, t = b.top, r = b.right, u = b.bottom;
-    for (const c of litNow.clips) { const k = c.getBoundingClientRect(); l = Math.max(l, k.left); t = Math.max(t, k.top); r = Math.min(r, k.right); u = Math.min(u, k.bottom); }
+    for (const c of litNow.clips.concat(framesOf(elm))) { const k = rectOf(c); l = Math.max(l, k.left); t = Math.max(t, k.top); r = Math.min(r, k.right); u = Math.min(u, k.bottom); }
     const w = Math.min(r, innerWidth) - Math.max(l, 0), h = Math.min(u, innerHeight) - Math.max(t, 0);
     const strength = w > 0 && h > 0 && elm !== document.body ? Math.max(0, 1 - (w * h) / (WASH_MOST * innerWidth * innerHeight)) : 0;
     const show = strength > .05;
@@ -1297,7 +1326,7 @@ aside.fail .listing{display:none}
          element with no box at all (display: none) leaves it to open as a dialog. */
       const open = W.openId === id;
       if (!(open ? hasPlace(elm) : isShown(elm))) { entry2.btn.style.visibility = 'hidden'; markState(id, 'hidden'); continue; }
-      const b = elm.getBoundingClientRect();
+      const b = rectOf(elm);
       const [kx, ky] = stretch(th.anchor, elm, b);
       let x = b.left + th.anchor.dx * kx - PIN_SZ / 2, y = b.top + th.anchor.dy * ky - PIN_SZ / 2;
       const sel = th.anchor.sel;
@@ -1869,7 +1898,7 @@ aside.fail .listing{display:none}
     bead.addEventListener('focus', () => { if (!mute) requestAnimationFrame(() => {
       if (ROOT.activeElement !== bead) return;
       /* reached by keyboard while its target is off screen: focus must be somewhere the reader can see */
-      const elm = memoEl.get(id), b = elm && elm.isConnected ? elm.getBoundingClientRect() : null;
+      const elm = memoEl.get(id), b = elm && elm.isConnected ? rectOf(elm) : null;
       let byKey = false; try { byKey = bead.matches(':focus-visible'); } catch (_) { /* older browsers */ }
       if (byKey && b && (b.bottom < 0 || b.top > innerHeight || b.right < 0 || b.left > innerWidth)) elm.scrollIntoView({ block: 'center', behavior: 'auto' });
       raisePeek(id);
@@ -2049,17 +2078,49 @@ aside.fail .listing{display:none}
     addTool.setAttribute('aria-pressed', String(on));
     announce(on ? 'Placing mode on' : 'Placing mode off');
   };
-  document.addEventListener('click', evt => {
-    if ((!W.placing && W.moving == null) || ours(evt) || evt.button !== 0) return;
+  const placeClick = (evt, elm) => {
     if (W.sideOpen) {
       const left = W.side === 'left' ? evt.clientX < PANEL_W : evt.clientX > innerWidth - PANEL_W;
       if (left) return;
     }
     halt(evt);
-    const elm = deepTarget(evt) || document.body;
     if (W.moving != null) { moveTo(W.moving, elm, evt.clientX, evt.clientY); return; }
     if (W.openId) shutThread(false);
     beginDraft(evt, elm);
+  };
+  /* a same-origin frame's document hears its own clicks, keys and pointer: they are passed to the same handling, with
+     the pointer moved from the frame's window to the page's. A frame of another origin cannot be reached, and stays one
+     element of the page. */
+  const hooked = new WeakSet();
+  const hookFrames = () => {
+    for (const f of document.querySelectorAll('iframe')) {
+      let d = null; try { d = f.contentDocument; } catch (_) { d = null; }
+      if (!d || !d.documentElement || hooked.has(d)) continue;
+      hooked.add(d);
+      const own = () => !!d.querySelector('[data-version]' + ':is(' + OPTS.tagName + ',' + OPTS.tagName + '-editor)') || !!(d.defaultView && d.defaultView.CRITTABLE_CONFIG);   // a frame with its own copy of the tool is left to it
+      const lift = e => { const o = frameInset(f); return { clientX: e.clientX + o.x, clientY: e.clientY + o.y, button: e.button, from: null, composedPath: () => [], preventDefault: () => e.preventDefault(), stopPropagation: () => e.stopPropagation() }; };
+      d.addEventListener('click', e => {
+        if ((!W.placing && W.moving == null) || e.button !== 0 || own()) return;
+        placeClick(lift(e), deepTarget(e) || d.body);
+      }, true);
+      d.addEventListener('pointermove', e => {
+        if ((!W.placing && W.moving == null) || W.openId || peekFor || carrying || own()) return;
+        lit(!deepTarget(e) || e.target === d.documentElement ? null : deepTarget(e));
+      }, true);
+      d.addEventListener('pointerdown', () => { if (W.openId && !own()) shutThread(false); }, true);
+      d.addEventListener('keydown', e => {
+        if (own()) return;
+        const t = deepTarget(e); if (t && (t.isContentEditable || /^(input|textarea|select)$/i.test(t.localName))) return;
+        const ev = new KeyboardEvent('keydown', { key: e.key, code: e.code, shiftKey: e.shiftKey, altKey: e.altKey, ctrlKey: e.ctrlKey, metaKey: e.metaKey, bubbles: true, cancelable: true });
+        document.dispatchEvent(ev); if (ev.defaultPrevented) e.preventDefault();
+      }, true);
+    }
+  };
+  hookFrames(); setInterval(hookFrames, 1000);
+  document.addEventListener('click', evt => {
+    if ((!W.placing && W.moving == null) || ours(evt) || evt.button !== 0) return;
+    if (evt.target && evt.target.localName === 'iframe') return;   // its own document answers, above
+    placeClick(evt, deepTarget(evt) || document.body);
   }, true);
   /* PLACING.TargetHint: wash the element under the pointer; PLACING.WideTarget: none when it fills the view; PLACING.OverOwnUI: none over our UI */
   document.addEventListener('pointermove', evt => {
@@ -2581,7 +2642,7 @@ aside.fail .listing{display:none}
     if (waits.length) await Promise.race([Promise.allSettled(waits), pause(2000)]);   // a promise that fails or never settles still lets the note open
     return ev.defaultPrevented || waits.length > 0;
   };
-  const outOfView = elm => { const b = elm.getBoundingClientRect(), seen = Math.max(0, Math.min(b.bottom, innerHeight) - Math.max(b.top, 0)); return seen < b.height / 2; };
+  const outOfView = elm => { const b = rectOf(elm), seen = Math.max(0, Math.min(b.bottom, innerHeight) - Math.max(b.top, 0)); return seen < b.height / 2; };
   const jumpTo = async (id, walk) => {
     const th = lookup(id);
     if (!th) return;

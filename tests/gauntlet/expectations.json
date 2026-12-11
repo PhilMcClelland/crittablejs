@@ -1,7 +1,3 @@
 {
-  "_about": "Cases the tool is not expected to pass today (crittable 0.6.0, 2026-12-11), each with what was seen and, where it was traced, why. 'Confirmed' means the stored anchor was inspected; otherwise the cause is read from crittable/pinwall.js. 'BUG' marks a pin shown on the wrong element, which is worse than a lost one. Every case not listed is expected to pass.",
-  "iframe/inside-frame": {
-    "expect": "gap",
-    "why": "By design, for now: the tool marks its own document. A click inside a frame lands on the frame's document, which the outer tool cannot see. Load the tool in the framed page as well (the iframe/frame-own-tool case shows that this works)."
-  }
+  "_about": "Cases the tool is not expected to pass today (crittable 0.6.0, 2026-12-11), each with what was seen and, where it was traced, why. 'Confirmed' means the stored anchor was inspected; otherwise the cause is read from crittable/pinwall.js. 'BUG' marks a pin shown on the wrong element, which is worse than a lost one. Every case not listed is expected to pass."
 }

@@ -454,6 +454,25 @@ add('iframe/inside-frame', 'a note can be placed on text inside a same-origin if
   t.check(after.some(th => th.anchor && !/iframe/.test(th.anchor.v)), 'the note was anchored to the <iframe> element, not to the text inside it');
 });
 
+add('iframe/inside-frame-tracks', 'a note inside a same-origin frame follows the frame\'s scroll, hides when its text leaves the frame, and opens after a reload', async t => {
+  await t.go(F + 'iframe/'); await t.wait(500);
+  const frame = () => t.page.frames().find(f => /inner\.html/.test(f.url()));
+  await t.page.keyboard.press('c'); await t.wait(700); await t.panel(false);
+  const fb = await t.box('frame'), inner = await frame().evaluate(() => { const r = document.querySelector('.inner-copy').getBoundingClientRect(); return { x: r.left, y: r.top, h: r.height }; });
+  const at = { x: fb.x + 1 + inner.x + 40, y: fb.y + 1 + inner.y + inner.h * 0.3 };
+  await t.page.mouse.click(at.x, at.y); await t.wait(500);
+  await t.page.keyboard.type('note in the frame'); await t.page.keyboard.press('Enter'); await t.wait(800); await t.calm(); await t.page.mouse.move(2, 2); await t.wait(400);
+  const th = (await t.threads()).slice(-1)[0]; t.check(th && th.anchor.fr, 'the note was not placed through the frame');
+  const gap = async () => { const p = await t.pin({ n: 1 }); if (!p || !p.visible) return null; const r = await frame().evaluate(() => document.querySelector('.inner-copy').getBoundingClientRect().top); return Math.round(p.cy - (fb.y + 1 + r)); };
+  const g0 = await gap(); t.check(g0 !== null, 'the pin is not shown on the text in the frame');
+  await frame().evaluate(() => scrollBy(0, 30)); await t.wait(500);
+  const g1 = await gap(); t.check(g1 !== null && Math.abs(g1 - g0) <= 2, 'the pin did not follow the frame\'s scroll (' + g0 + ' then ' + g1 + ')');
+  await frame().evaluate(() => scrollBy(0, 400)); await t.wait(1600);
+  const p2 = await t.pin({ n: 1 }); t.check(!(p2 && p2.visible), 'the pin is still drawn after its text scrolled out of the frame');
+  await t.reload(); await t.wait(1500);
+  await t.openFromList({ n: 1, g: 'frame', id: th.id }); await t.wait(800);
+  const p3 = await t.pin({ n: 1 }); t.check(p3 && p3.visible, 'after a reload, opening the note did not show its pin in the frame');
+});
 add('iframe/frame-own-tool', 'a frame that loads the tool itself: a note placed inside it lands on the text and follows the frame\'s scroll', async t => {
   await t.go(F + 'iframe/own.html'); await t.wait(800);
   const fr = t.page.frameLocator('iframe.preview-frame'), frame = t.page.frames().find(f => /inner-own/.test(f.url()));

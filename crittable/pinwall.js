@@ -976,6 +976,35 @@ aside.fail .listing{display:none}
   const token = name => getComputedStyle(primary.host).getPropertyValue('--cm-' + name).trim();
   const primary = makeHost(document.body, OPTS.tagName);
   const ROOT = primary.root;
+  /* TOP LAYER: a modal <dialog> or a popover is drawn above everything in the page, the tool included, and a modal
+     makes everything outside it inert. Raising the tool above it does not help: it would be seen but not clicked, and
+     a click on it would light-dismiss a popover. So while one is open the tool's elements move inside it (moveBefore
+     keeps focus and state where the browser has it) and come back out when it closes. Opened last is on top. */
+  const tops = [];
+  const isTop = n => { try { return n.matches('dialog:modal, :popover-open'); } catch (_) { return false; } };
+  const topLayer = () => {
+    for (let i = tops.length - 1; i >= 0; i--) if (tops[i].isConnected && isTop(tops[i])) return tops[i];
+    let found = null; try { found = [...document.querySelectorAll('dialog:modal, :popover-open')].filter(n => !ours({ composedPath: () => [n] })).pop() || null; } catch (_) { /* an older browser has no top layer */ }
+    return found;
+  };
+  const seatIn = (host, where) => { if (host && host.parentNode !== where) { try { if (where.moveBefore) where.moveBefore(host, null); else where.append(host); } catch (_) { where.append(host); } } };
+  const seatTop = () => {
+    for (let i = tops.length - 1; i >= 0; i--) if (!tops[i].isConnected || !isTop(tops[i])) tops.splice(i, 1);
+    const where = topLayer() || document.body;
+    seatIn(primary.host, where); if (composer) seatIn(composer.host, where);
+    /* a dialog with a transform holds fixed children to its own box: put the layer back over the window */
+    for (const h of [primary.host].concat(composer ? [composer.host] : [])) {
+      h.style.translate = ''; if (where === document.body) continue;
+      const b = h.getBoundingClientRect(); if (b.left || b.top) h.style.translate = (-b.left) + 'px ' + (-b.top) + 'px';
+    }
+  };
+  document.addEventListener('toggle', evt => {
+    const n = evt.target; if (!(n instanceof Element) || ours({ composedPath: () => [n] })) return;
+    if (evt.newState === 'open') { const at = tops.indexOf(n); if (at >= 0) tops.splice(at, 1); tops.push(n); }
+    seatTop();
+  }, true);
+  document.addEventListener('close', () => seatTop(), true);
+  setInterval(seatTop, 250);   // showModal() in browsers that fire no toggle for a dialog, and anything else missed
   const tell = build('div', { class: 'sr', role: 'status', 'aria-live': 'polite' });
   const announce = msg => { tell.textContent = ''; setTimeout(() => { tell.textContent = msg; }, TIME.tell); };
   ROOT.append(tell);
@@ -1936,7 +1965,7 @@ aside.fail .listing{display:none}
   };
   const showEditor = () => {
     const d = W.draft;
-    const shell = makeHost(modalHost() || document.body, OPTS.tagName + '-editor');
+    const shell = makeHost(topLayer() || modalHost() || document.body, OPTS.tagName + '-editor');
     composer = shell;
     const { card, field, save, err } = composerParts({ esc: () => { const back = d.back; dropDraft(); (back && back.isConnected ? back : pinTool).focus(); }, commit: () => commit() });
     d.field = field;

@@ -311,6 +311,26 @@ add('top-layer/popover', 'a note inside a popover is visible above it', async t 
   await t.go(F + 'top-layer/'); await t.click('open-popover'); const n = await t.place('popover'); await t.on(n, '', { onTop: true });
 });
 
+const pinClick = async (t, n) => { const p = await t.pin(n); t.check(p && p.visible, 'pin ' + n.n + ' is not shown'); await t.page.mouse.click(p.cx, p.cy); await t.wait(700); };
+const cardOpen = t => t.page.evaluate(() => !!document.querySelector('pin-note-board').shadowRoot.querySelector('.card.thread'));
+add('top-layer/popover-stays', 'opening and closing a note inside a popover leaves the popover open (no light dismiss)', async t => {
+  await t.go(F + 'top-layer/'); await t.click('open-popover'); const n = await t.place('popover');
+  await pinClick(t, n); t.check(await cardOpen(t), 'clicking the pin did not open its note');
+  t.check(await t.page.evaluate(() => document.getElementById('pop').matches(':popover-open')), 'opening the note closed the popover');
+  await t.page.keyboard.press('Escape'); await t.wait(500);
+  t.check(!(await cardOpen(t)), 'Escape did not close the note');
+});
+add('top-layer/dialog-escape', 'inside a modal dialog Escape closes the note, not the dialog; when the dialog closes the tool comes back to the page', async t => {
+  await t.go(F + 'top-layer/'); const outside = await t.place('behind');
+  await t.click('open-dialog'); await t.into('dialog-deep'); const n = await t.place('dialog-deep');
+  await pinClick(t, n); t.check(await cardOpen(t), 'clicking the pin did not open its note');
+  await t.page.keyboard.press('Escape'); await t.wait(500);
+  t.check(!(await cardOpen(t)), 'Escape did not close the note');
+  t.check(await t.page.evaluate(() => document.getElementById('terms').open), 'Escape closed the dialog as well as the note');
+  await t.page.evaluate(() => document.getElementById('terms').close()); await t.wait(600);
+  t.check(await t.page.evaluate(() => document.querySelector('pin-note-board').parentNode === document.body), 'the tool stayed inside the closed dialog');
+  await t.on(outside, 'dialog closed');
+});
 add('transform/zoom-pan', 'a zoomable, pannable canvas (transform: scale): the pin stays on the same spot of the sticky note', async t => {
   await t.go(F + 'transform/'); const n = await t.place('board-note', { fx: 0.8, fy: 0.8 });
   await t.page.evaluate(() => window.__board.set(1.5, 0)); await t.wait(400); await t.on(n, 'zoomed to 150%', { byShare: true });

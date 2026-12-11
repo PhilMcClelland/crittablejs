@@ -370,6 +370,8 @@ Two menus (Filter and More) share one pattern.
 | `MENU.Theme` | One row in the More menu that steps the theme: Light, Dark, Match system; the menu stays open | new |
 | `MENU.ShareLink` | "Copy link to share" leads the More menu, when the store has a link | new |
 | `MENU.ShareCopied` | That item just after it was used | new |
+| `MENU.NoteLink` | "Copy link to this note" leads a note card's More menu; it copies an address that opens that note | new |
+| `MENU.NoteLinkCopied` | That item just after it was used: "Link copied" for two seconds, the menu open | new |
 | `MENU.Shortcuts` | "Keyboard shortcuts" in the More menu, a checkbox, on by default: off, the single-letter keys (add, next, previous, and Shift with add) do nothing. Escape, Enter and Tab are not letters and stay | new |
 
 ```mermaid

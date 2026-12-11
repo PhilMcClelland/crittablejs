@@ -205,6 +205,8 @@ Flags are independent classes on the `li`, layered (Selected beats Hover).
 | `MENU.ItemDisabled` | `button:disabled` / `[aria-disabled=true]` (Mark all as read with nothing unread; Edit/Delete on others' notes) | .45 opacity, no hover wash; where the reason is not obvious the menu says it in a `.cap.why` line under the items, never only in a tooltip | n/a |
 | `MENU.ShareLink` | `.menu button[data-share]` then `hr`, first in the More menu; present only when `backend.link()` answers | as `MENU.ItemRest`; plain text, no icon | n/a |
 | `MENU.ShareCopied` | same button, text "Link copied" | as `MENU.ItemRest`; the words are the feedback, said to screen readers too; the menu stays open; back to rest after `TIME.copied` (2 s). A failed copy uses the page banner | instant |
+| `MENU.NoteLink` | `.menu button[data-note-link]`, first in the note card's More menu, always present | as `MENU.ItemRest`; plain text, no icon | n/a |
+| `MENU.NoteLinkCopied` | same button, text "Link copied" | as `MENU.ShareCopied`: the words are the feedback, said to screen readers too; the menu stays open; back to rest after `TIME.copied` (2 s); a failed copy says so in the banner | n/a |
 | `MENU.Shortcuts` | `.menu input[data-hotkeys]`, in the More menu after "Show launcher" | as `MENU.ItemChecked` and `MENU.ItemRest`; the menu stays open, as for any setting | `fast` |
 
 ### Empty and error states

@@ -460,6 +460,40 @@ const seeded = fail => `(() => { const rows = [
       assert(await aiming(page), 'placing starts'); assert.strictEqual((await q('aside', 'el.classList.contains("shut")'))[0], true, 'and the panel does not cover the page being aimed at');
       assert.strictEqual(await page.evaluate(() => document.documentElement.style.getPropertyValue('--crittable-inset-right')), '0px', 'no room is taken');
     });
+    await scene('a link to one note opens it on its pin, and the link leaves the address', {}, null, async ({ page, q, place }) => {
+      await place('linked note');
+      const id = await page.evaluate(() => JSON.parse(localStorage.getItem('crittable.threads')).slice(-1)[0].id);
+      await page.goto('about:blank'); await page.goto(url + '#crittable=' + id); await page.waitForTimeout(1600);
+      assert.strictEqual((await q('.card.thread')).length, 1, 'the linked note is open');
+      assert(!/crittable=/.test(page.url()), 'the link is taken out of the address: ' + page.url());
+      await page.locator('.card.thread button[aria-label="More options"]').click(); await page.waitForTimeout(250);
+      assert.strictEqual((await q('.card.thread [data-note-link]', 'el.textContent'))[0], 'Copy link to this note', 'the note\'s menu offers its link');
+      await page.goto('about:blank'); await page.goto(url + '#crittable=no-such-note'); await page.waitForTimeout(1200);
+      assert(/could not be found/.test((await q('.note-banner', 'el.textContent'))[0] || ''), 'a link to a missing note says so');
+    });
+    await scene('tracking parameters in the address are still the same page', {}, null, async ({ page, pinOf, place }) => {
+      await place('same page');
+      await page.goto(url + '?utm_source=mail&fbclid=x'); await page.waitForTimeout(900);
+      assert(await pinOf(0), 'the note shows with tracking parameters in the address');
+    });
+    await scene('alike rows: a pin follows its own row when the list redraws, and is lost, not moved, when the row goes', {}, null, async ({ page, q }) => {
+      await page.goto(url.replace('/sample/index.html', '/tests/gauntlet/fixtures/reorder/')); await page.waitForTimeout(900);
+      const row = page.locator('[data-g="task:Pay the electricity bill"]'), at = async () => { const b = await row.boundingBox(); return b ? b.y : null; };
+      await page.keyboard.press('c'); await page.waitForTimeout(250);
+      const close = page.locator('aside button[aria-label="Close list"]'); if (await close.isVisible()) { await close.click(); await page.waitForTimeout(400); }
+      const b = await row.boundingBox(); await page.mouse.click(b.x + 20, b.y + b.height / 2); await page.waitForTimeout(450);
+      await page.keyboard.type('row note'); await page.keyboard.press('Enter'); await page.waitForTimeout(700);
+      await page.locator('.dock button').click(); await page.mouse.move(2, 2); await page.waitForTimeout(500);
+      const pinY = async () => (await q('.pin:not(.draft)', '(r => [r.top + r.height / 2, getComputedStyle(el).visibility])(el.getBoundingClientRect())'))[0];
+      const gap = async () => { const p = await pinY(); return p[1] === 'visible' ? Math.round(p[0] - (await at())) : null; };
+      const before = await gap(); assert(before !== null, 'the pin is shown');
+      await page.click('.sort'); await page.waitForTimeout(1200);
+      assert(Math.abs((await gap()) - before) <= 2, 'after the list is sorted, the pin is on the same row');
+      await page.click('.add-top'); await page.waitForTimeout(1200);
+      assert(Math.abs((await gap()) - before) <= 2, 'after a row is added above, too');
+      await page.evaluate(() => { const p = [...document.querySelectorAll('.task p')].find(e => e.textContent === 'Pay the electricity bill'); p.closest('.task').querySelector('button').click(); }); await page.waitForTimeout(1500);
+      assert.strictEqual((await pinY())[1], 'hidden', 'when its row is deleted the pin is not moved onto another');
+    });
     await scene('a board that is not shared names its reader too: a made-up name to start, the reader\'s own once given, kept for the tab', {}, 'window.CRITTABLE_CONFIG = { storage: "session" };', async ({ page, q, place, key }) => {
       const labels = async () => (await q('.pin:not(.draft)', 'el.getAttribute("aria-label")')).sort();
       const foot = async () => (await q('footer.you:not(.reading)', '[el.hidden, el.querySelector(".as b").textContent]'))[0];

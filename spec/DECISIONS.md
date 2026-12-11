@@ -374,4 +374,34 @@ None yet.
 - **Decided**: 2026-11-27 → (c), refined with the host page's developer
 - **Why**: an event beats a settings function: each scene answers for itself where its switching code lives, and it matches the panel events. `waitUntil` is the platform's name for "hold on until this settles"; `preventDefault()` means "handled", and either one stops the tool from also scrolling, so the two never fight. The event is fired on every open not started from the pin, not only when the element looks out of sight, because the tool's sense of "in sight" is weakest exactly on stacked pages and the page knows what it shows. The steps that act without asking stay behind that check. A saved scroll position goes stale when the layout changes, so it is kept only for elements in fixed layers, where scrolling to the element cannot help, and as a share of the scroll range rather than pixels.
 - **Settled with it**: a promise that fails or does not settle within two seconds still lets the note open; an element that cannot be found skips the steps and opens as a dialog; the event carries `{ id, route }`; `opened` joins the `onEvent` types.
+- **Revised 2026-12-11**: an element that is not in the page at all no longer skips the page: `crittable:reveal` is fired on the `document` with the same detail, and an answer has the note looked for again before it opens. New evidence: a virtualised list has no element for a row it has not drawn, and only the page can draw it (the gauntlet's `virtual/jump-unmounted`). Unanswered, it still opens as a dialog.
 - **Carried out in**: `unfold`, `askPage` and `jumpTo` in `crittable/pinwall.js`, `anchor.sy` in `dropAnchor` and `soundPlace`; `docs/reference.md`, "Bringing a note into sight".
+
+## How does a link reach one note?
+- **Asked**: 2026-12-11, from the anchoring gauntlet: there was no address that opens a given note. A row on another page handed the note over through the tab's session storage, which a pasted link or a new tab cannot carry
+- **Options**: (a) none, as it was; (b) a query parameter (`?note=`), which reaches the page's server and changes what a server-rendered page is asked for; (c) a parameter after the `#`, beside the store's `k=`, taken out of the address once read
+- **Recommendation**: (c), named `crittable=` rather than `note=` so it cannot collide with a page's own hash parameters
+- **Decided**: 2026-12-11 → (c), the maintainer asked for a real deep link
+- **Why**: the part after the `#` never reaches the server, survives hash routers (as `#/route?crittable=…`), and is already where the circle's key travels, so one link carries both. It is not part of the page: once the note is open the address goes back to the page's own, so a reload or a bookmark does not reopen it. The copy action sits in the note card's More menu, beside the other things done to one note, and says "Link copied" in place as the share link does. It is offered on every board, including one kept only in the browser, where the link still opens the note in that browser *(the maintainer to confirm)*.
+- **Carried out in**: `LINKED`, `noteLink`, `copyNoteLink`, `takeLinked` and `openLinked` in `crittable/pinwall.js`; `MENU.NoteLink`, `MENU.NoteLinkCopied`; `docs/reference.md`, "Links to one note"; the gauntlet's `link/*` cases.
+
+## Which addresses are the same page?
+- **Asked**: 2026-12-11, from the anchoring gauntlet: a note left on `about.html` was not on `/about` (the same page on Netlify, Cloudflare Pages and Vercel), a link with `utm_source` showed none of a page's notes, and a plain `#section` link on a hash-routed page hid the route's notes
+- **Options**: (a) the address as written, as it was; (b) rewrite stored routes into one form; (c) keep stored routes as written and compare them through a key
+- **Decided**: 2026-12-11 → (c)
+- **Why**: a shared store outlives any copy of the script, so stored routes are never rewritten; a key changes only how they are compared. The key drops `index.html` and `.html`, sorts query parameters, and leaves out tracking parameters, which say how someone arrived, not where they are. Query parameters that do name a page (`?id=7`) still do. A plain `#section` link keeps the hash route the page is on, because it moves within the page.
+- **Carried out in**: `routeKey`, `sameRoute` and `routeChanged` in `crittable/pinwall.js`.
+
+## How does the tool hear a route change, and go to another route?
+- **Asked**: 2026-12-11, from the anchoring gauntlet: a router that kept its own `pushState`, and the Navigation API, changed the address without the tool hearing, so notes were filed under the old route; going to a note on another route of a single-page app always loaded the address, which a host with no fallback answers with 404
+- **Options**: for hearing, (a) the patch alone, (b) also watch the address; for going, (a) always load the address, (b) push the address and fire a synthetic `popstate`, guessing that the page is a single-page app, (c) ask the page first with a cancelable `crittable:navigate`, then load
+- **Decided**: 2026-12-11 → (b) for hearing, (c) for going
+- **Why**: watching the address (the Navigation API's own event, and a look every quarter second) catches every router at the cost of a string comparison. A synthetic `popstate` would change the address of a multi-page site without loading it; the page knows which kind it is, so it is asked, in the same shape as `crittable:reveal`. A new note is filed under the address as it is when the note is made.
+- **Carried out in**: the address watch after the history patch, `jumpTo` and `routeChanged` in `crittable/pinwall.js`; `docs/reference.md`, "Going to a note on another page".
+
+## How is an element told apart from others like it?
+- **Asked**: 2026-12-11, from the anchoring gauntlet: rows that share their classes got a description matching every row, so after a redraw the pin sat on the first row; ids generated by libraries moved to a neighbour when something mounted above
+- **Options**: (a) count siblings (`:nth-of-type`) everywhere, which matches a neighbour once the element is gone; (b) keep the element's first words, and an ancestor's when those are shared, and use them to choose among the matches
+- **Decided**: 2026-12-11 → (b), with generated ids (React's `useId`, Headless UI, Radix, uuids, long counters) never used as a place
+- **Why**: the words are what a person means by "this row". They are used only to choose among several matches, so an element that is the only match keeps its pin while its words change (a clock). Matching none of them leaves the note lost, which says so in its row, rather than wrong. Notes saved before keep their places.
+- **Carried out in**: `tellApart`, `fits`, `choose` and `MADE_ID` in `crittable/pinwall.js`; `was` and `ctx` in a place, checked in `soundPlace`.

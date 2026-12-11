@@ -96,7 +96,7 @@
       o = o || {};
       var own = o.editing || o.askDelete;   // only the author may edit or delete
       var t = note({ p: own ? ME : A, resolved: o.resolved, quote: o.quote, replies: o.replies || [rep(ME, 'Agreed, will add one.')] });
-      var el = P.thread(t, { menu: o.menu, editing: o.editing, askDelete: o.askDelete, adrift: o.adrift, phase: o.adrift ? 'lost' : 'shown', replyText: o.replyText, entering: o.animate });
+      var el = P.thread(t, { menu: o.menu, linkCopied: o.linkCopied, editing: o.editing, askDelete: o.askDelete, adrift: o.adrift, phase: o.adrift ? 'lost' : 'shown', replyText: o.replyText, entering: o.animate });
       if (o.replying) add(el.querySelector('.compose textarea'), 'is-focus');
       if (o.editing) add(el.querySelector('.editing textarea'), 'is-focus');
       return add(el, o.cls);
@@ -223,6 +223,8 @@
         spec('MENU.Theme', P.menu('more'), 'last row: a sun, a moon or a screen, and the choice named at the trailing edge'),
         spec('MENU.ShareLink', P.menu('share'), 'only when the store keeps notes among people who hold a link'),
         spec('MENU.ShareCopied', P.menu('copied'), 'the item says so for two seconds; the menu stays open'),
+        spec('MENU.NoteLink', card({ menu: true }), 'leads the note card\'s More menu: copies an address that opens this note'),
+        spec('MENU.NoteLinkCopied', card({ menu: true, linkCopied: true }), 'the item says so for two seconds; the menu stays open'),
         spec('MENU.Shortcuts', P.menu('more'), '"Keyboard shortcuts": off, the single-letter keys do nothing')),
       surface('9. Empty and error states',
         spec('EMPTY.NoThreads', empty('NoThreads')),

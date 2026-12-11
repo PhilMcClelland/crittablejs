@@ -83,7 +83,7 @@ A page that stacks scenes in one place and swaps them should make a scene that i
 
 When a note is opened from anywhere but its own pin (its row in the list, `J` / `K`, or a link from another page), the tool first brings its element where it can be seen. Each step runs only if the one before has not done it:
 
-1. **`hidden="until-found"`.** If the element is inside one, the tool does what the browser does for find-in-page: it fires `beforematch` on that element and removes the attribute (that attribute only, never a plain `hidden`). A page built this way needs nothing else, and gets find-in-page and anchor links too.
+1. **`hidden="until-found"` and `<details>`.** If the element is inside one, the tool does what the browser does for find-in-page: it fires `beforematch` on that element and removes the attribute (that attribute only, never a plain `hidden`), and opens a closed `<details>`. A page built this way needs nothing else, and gets find-in-page and anchor links too.
 2. **The page.** The tool fires `crittable:reveal` on the element. It bubbles, so the code that owns a scene can listen on the scene's container. `event.detail` is `{ id, route }`. To show the element, call `event.waitUntil(promise)`: the note opens when the promise settles, or after two seconds, whichever is first, and opens even if the promise fails. Call `event.preventDefault()` instead if the element is shown at once. Either one tells the tool the page has handled it, and nothing below runs. It is fired on every such open, not only when the element looks out of sight, so a listener whose scene is already showing should simply return.
 
    ```js
@@ -95,7 +95,33 @@ When a note is opened from anywhere but its own pin (its row in the list, `J` / 
 3. **Scrolling to it.** An element in the page's flow that is off screen is scrolled to.
 4. **Scrolling back.** An element in a `position: fixed` layer that is out of sight cannot be scrolled to, so the page is scrolled back to where it was when the note was written, kept as a share of the page's scroll range. That brings back the scene on a page whose fixed stage follows its scroll. Notes written before 0.3.5 have no such place, and skip this step.
 
-Then the note opens, and its pin is drawn on its spot whatever the steps managed. An element that cannot be found at all skips the steps, and the note opens as a dialog that says why.
+Then the note opens, and its pin is drawn on its spot whatever the steps managed.
+
+An element that is not in the page at all (a row a virtualised list has not drawn, a section that renders later) cannot be asked about, so `crittable:reveal` is fired on the `document` instead, with the same `{ id, route }`. A page that can bring it back (scroll its list to the row, render the section) answers the same way, and the tool looks for the element again before the note opens. Unanswered, the note opens as a dialog that says why.
+
+```js
+document.addEventListener('crittable:reveal', event => {
+  const row = rowForNote[event.detail.id];   // the page's own record of which row a note was left on
+  if (row != null) { list.scrollToIndex(row); event.preventDefault(); }
+});
+```
+
+## Going to a note on another page
+
+Opening a note that lives on another page (from its row in the list) goes there and opens it. For a route of the same document (a hash route), the address changes and the note opens without a reload. For any other address the tool first fires `crittable:navigate` on the `document`, cancelable, with `{ id, route, url }`. A single-page app should answer it by routing there itself and calling `event.preventDefault()`: the page does not reload, and a host with no fallback for deep addresses (GitHub Pages, S3) is never asked for one. The note opens when the address changes. Unanswered, the tool loads the address.
+
+```js
+document.addEventListener('crittable:navigate', event => {
+  router.push(new URL(event.detail.url).pathname);   // your router's own navigation
+  event.preventDefault();
+});
+```
+
+Which notes belong to which page follows the address, however the page changes it: `history.pushState`, the Navigation API, or a router that kept its own copy of `pushState`. Two addresses are the same page when they differ only in `index.html` or `.html`, in the order of their query parameters, or in tracking parameters (`utm_…`, `fbclid`, `gclid` and the like). A plain `#section` link on a page routed by its hash keeps the route it is on.
+
+## Links to one note
+
+`Copy link to this note`, in a note's More options menu, copies an address that opens that note: its page, then `crittable=<note id>` after the `#` (after the store's `k=…` when notes are kept among people with a link, and after a hash route as `#/route?crittable=…`). The part after the `#` never reaches the page's server. Opening it loads the page, takes the link out of the address, brings the note's element into sight as above, and opens the note on its pin. A note that is not there (deleted, or kept somewhere this visitor cannot read) is said in a banner. With notes kept only in the browser, the link opens the note only in that browser.
 
 ## Who is commenting
 

@@ -2534,7 +2534,20 @@ aside.fail .listing{display:none}
       if (!ev.defaultPrevented) location.assign(url);
       return;
     }
-    const elm = resolveEl(th);
+    let elm = resolveEl(th);
+    /* an element that is not in the page at all (a row a virtualised list has not drawn, a section not rendered yet) can
+       only be brought back by the page: crittable:reveal is fired on the document, with the same { id, route }, and an
+       answer (preventDefault or waitUntil) has the note looked for again before it opens. Unanswered, it opens as a dialog. */
+    if (!elm) {
+      const mine = ++opening;
+      if (await askPage(document, th)) {
+        if (mine !== opening) return;
+        memoEl.delete(id); W.tries[id] = 0; delete W.stale[id];
+        await pause(TIME.retry);
+        elm = resolveEl(th);
+      }
+      if (mine !== opening) return;
+    }
     if (elm) {
       const mine = ++opening;
       unfold(elm);

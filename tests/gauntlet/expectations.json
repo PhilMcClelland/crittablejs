@@ -1,9 +1,5 @@
 {
   "_about": "Cases the tool is not expected to pass today (crittable 0.6.0, 2026-12-11), each with what was seen and, where it was traced, why. 'Confirmed' means the stored anchor was inspected; otherwise the cause is read from crittable/pinwall.js. 'BUG' marks a pin shown on the wrong element, which is worse than a lost one. Every case not listed is expected to pass.",
-  "virtual/jump-unmounted": {
-    "expect": "gap",
-    "why": "As virtual/scroll-away-back; also, crittable:reveal is fired only on an element that was found, so a list cannot be asked to render an unmounted row."
-  },
   "top-layer/dialog-scroll": {
     "expect": "gap",
     "why": "The tool's layer is in the page, below the top layer: inside a showModal() dialog the pin is drawn underneath the dialog."

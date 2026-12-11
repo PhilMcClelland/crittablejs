@@ -100,6 +100,9 @@
     if (a.sy != null) { const n = Number(a.sy); if (Number.isFinite(n) && n >= 0 && n <= 1) a.sy = n; else delete a.sy; }
     if (a.tag == null) delete a.tag;
     if (!words(a.was, 80)) delete a.was;
+    for (const side of ['w', 'h']) if (a[side] != null && !(Number.isFinite(Number(a[side])) && a[side] > 0 && a[side] <= 1e5)) delete a[side];
+    if (a.ts != null && !(Number.isFinite(Number(a.ts)) && a.ts >= 0.01 && a.ts <= 100)) delete a.ts;
+    if (!(a.w && a.h)) { delete a.w; delete a.h; }
     if (!(a.ctx && typeof a.ctx === 'object' && Number.isInteger(a.ctx.up) && a.ctx.up >= 1 && a.ctx.up <= 8 && words(a.ctx.was, 80))) delete a.ctx; else a.ctx = { up: a.ctx.up, was: a.ctx.was };
     if (Array.isArray(a.alt)) a.alt = a.alt.filter(way).slice(0, 8).map(s => (s.tag == null ? { k: s.k, v: s.v } : { k: s.k, v: s.v, tag: s.tag })); else delete a.alt;
     const s = a.sel;
@@ -352,11 +355,29 @@
     for (let n = elm; n; n = n.parentElement) if (n.getAnimations().some(a => a.playState === 'running')) return true;
     return false;
   };
+  /* The offset of a pin is kept in pixels, which suits text: a paragraph that grows wider keeps its words where they were.
+     An image, an SVG or a canvas stretches its picture instead, and a box under a CSS transform scale is drawn bigger or
+     smaller than its layout; there the offset is stretched with it. So a place keeps the element's size (w, h) when it is
+     a picture, and the transform scale it was drawn at (ts) when that is not 1. */
+  const pictured = elm => (typeof SVGElement !== 'undefined' && elm instanceof SVGElement) || VISUALS.has(elm.tagName.toUpperCase());
+  const drawnScale = (elm, b) => elm.offsetWidth > 0 ? b.width / elm.offsetWidth : 1;
+  const sizeUp = (a, elm, b) => {
+    delete a.w; delete a.h; delete a.ts;
+    if (pictured(elm)) { if (b.width > 0 && b.height > 0) { a.w = Math.round(b.width * 10) / 10; a.h = Math.round(b.height * 10) / 10; } return; }
+    const k = drawnScale(elm, b); if (Math.abs(k - 1) > 0.01) a.ts = Math.round(k * 1000) / 1000;
+  };
+  const stretch = (a, elm, b) => {
+    if (a.w && a.h && pictured(elm)) return [b.width / a.w, b.height / a.h];
+    if (pictured(elm)) return [1, 1];
+    const k = drawnScale(elm, b) / (a.ts || 1);
+    return Math.abs(k - 1) > 0.01 ? [k, k] : [1, 1];
+  };
   const dropAnchor = (elm, x, y) => {
     const field = elm.getBoundingClientRect();
     const [first, ...rest] = ladderOf(elm);
     const a = Object.assign(first, { dx: Math.round(x - field.left), dy: Math.round(y - field.top) });
     delete a.score;   // how the description was chosen, not part of the place
+    sizeUp(a, elm, field);
     /* an element in a fixed layer does not move with the page, so scrolling to it shows nothing new. On a page that
        changes what such a layer shows as it scrolls, where the page was scrolled is part of the place: kept as a share of
        the page's scroll range, which survives a window of another size better than pixels do */
@@ -983,7 +1004,19 @@ aside.fail .listing{display:none}
     return radii.length > 0 && radii.some((r, i) => lengthOf(r, whole === null ? (i ? h : w) : whole) === 0);
   };
   const scrollRange = () => Math.max(0, (document.documentElement.scrollHeight || 0) - innerHeight);
-  const inFixed = elm => { for (let n = elm; n && n !== document.documentElement; n = n.parentElement) if (getComputedStyle(n).position === 'fixed') return true; return false; };
+  /* position:fixed is fixed to the window only when no ancestor makes itself the containing block (a transform, filter,
+     perspective, contain or will-change of those): inside such a box it scrolls with the box, and is looked at again from there */
+  const boxes = cs => cs.transform !== 'none' || cs.filter !== 'none' || cs.perspective !== 'none' || /paint|layout|strict|content/.test(cs.contain || '') ||
+    /transform|perspective|filter/.test(cs.willChange || '') || (!!cs.backdropFilter && cs.backdropFilter !== 'none');
+  const inFixed = elm => {
+    for (let n = elm; n && n !== document.documentElement; n = n.parentElement) {
+      if (getComputedStyle(n).position !== 'fixed') continue;
+      let box = null;
+      for (let p = n.parentElement; p && p !== document.documentElement && !box; p = p.parentElement) if (boxes(getComputedStyle(p))) box = p;
+      return box ? inFixed(box) : true;
+    }
+    return false;
+  };
   const hasPlace = elm => { const b = elm.getBoundingClientRect(); return b.width > 0 && b.height > 0; };
   const clippedAway = elm => {
     for (let n = elm; n && n !== document.documentElement; n = n.parentElement) {
@@ -1202,7 +1235,8 @@ aside.fail .listing{display:none}
       const open = W.openId === id;
       if (!(open ? hasPlace(elm) : isShown(elm))) { entry2.btn.style.visibility = 'hidden'; markState(id, 'hidden'); continue; }
       const b = elm.getBoundingClientRect();
-      let x = b.left + th.anchor.dx - PIN_SZ / 2, y = b.top + th.anchor.dy - PIN_SZ / 2;
+      const [kx, ky] = stretch(th.anchor, elm, b);
+      let x = b.left + th.anchor.dx * kx - PIN_SZ / 2, y = b.top + th.anchor.dy * ky - PIN_SZ / 2;
       const sel = th.anchor.sel;
       const rg = sel && typeof sel.from === 'number' ? spanFor(id, elm, sel) : null;
       const rr = rg && rg.getClientRects()[0];
@@ -1212,9 +1246,9 @@ aside.fail .listing{display:none}
         if (busyEl(elm) && now - entry2.fresh.at < 2000) { entry2.btn.style.visibility = 'visible'; continue; }
         const f = entry2.fresh; entry2.fresh = null;
         const was = enc(th.anchor);
-        th.anchor.dx = Math.round(f.px - b.left); th.anchor.dy = Math.round(f.py - b.top);
+        th.anchor.dx = Math.round(f.px - b.left); th.anchor.dy = Math.round(f.py - b.top); sizeUp(th.anchor, elm, b);
         if (rr) { sel.ox = Math.round(f.px - rr.left); sel.oy = Math.round(f.py - rr.top); }   // a dragged pin on words stays where it was put, too
-        x = b.left + th.anchor.dx - PIN_SZ / 2; y = b.top + th.anchor.dy - PIN_SZ / 2;
+        x = b.left + th.anchor.dx - PIN_SZ / 2; y = b.top + th.anchor.dy - PIN_SZ / 2;   // just re-based: no stretch yet
         /* the drop already saved the place; it is saved again only if the target moved under the pin while it settled */
         if (enc(th.anchor) !== was) { hold(id); depot.update(id, { anchor: th.anchor }).catch(() => {}).then(() => release(id)); }
       }
@@ -2421,8 +2455,9 @@ aside.fail .listing{display:none}
   };
   /* Opening a note from anywhere but its own pin (its row, J and K, a link from another page) first brings its element
      where it can be seen, in four steps, each tried only when the one before has not done it:
-     1. an element inside hidden="until-found" is shown the way the browser shows one for find-in-page: beforematch is
-        fired on that element and the attribute removed (that attribute only, never a plain hidden);
+     1. an element inside hidden="until-found" or a closed <details> is shown the way the browser shows one for
+        find-in-page: beforematch is fired and the attribute removed (that attribute only, never a plain hidden), and the
+        <details> opened;
      2. the page is asked: crittable:reveal, fired on the element, bubbling, with { id, route }. A page that changes what
         it shows by its own means (a stage of scenes) answers by calling event.waitUntil(promise) or preventDefault();
         the note then waits for the promise, two seconds at most, and nothing below runs. It is fired on every such
@@ -2438,6 +2473,8 @@ aside.fail .listing{display:none}
         try { n.dispatchEvent(new Event('beforematch', { bubbles: true })); } catch (_) { /* the page's handler failed: the attribute still goes */ }
         n.removeAttribute('hidden');
       }
+      /* a closed <details> shows only its summary: opened, as the browser's find-in-page opens it */
+      if (n.localName === 'details' && !n.open && !(elm.localName === 'summary' && elm.parentElement === n)) n.open = true;
     }
   };
   const askPage = async (elm, th) => {

@@ -4,10 +4,6 @@
     "expect": "gap",
     "why": "As virtual/scroll-away-back; also, crittable:reveal is fired only on an element that was found, so a list cannot be asked to render an unmounted row."
   },
-  "tabs/details": {
-    "expect": "gap",
-    "why": "Opening a note reveals hidden=until-found only; a closed <details> around the element is not opened."
-  },
   "top-layer/dialog-scroll": {
     "expect": "gap",
     "why": "The tool's layer is in the page, below the top layer: inside a showModal() dialog the pin is drawn underneath the dialog."
@@ -15,14 +11,6 @@
   "top-layer/popover": {
     "expect": "gap",
     "why": "A pin on an element in a popover (top layer) is not shown."
-  },
-  "transform/zoom-pan": {
-    "expect": "gap",
-    "why": "The pin's offset is kept in pixels, so when the element is scaled the pin stays at the old distance from its corner."
-  },
-  "transform/fixed-in-transform": {
-    "expect": "gap",
-    "why": "position:fixed inside a transformed box is taken for really fixed, so opening the note tries the scroll-stage path instead of scrolling to the element."
   },
   "shadow/anchor-depth": {
     "expect": "gap",
@@ -35,10 +23,6 @@
   "shadow/inside-component": {
     "expect": "gap",
     "why": "BUG: with another card mounted above, the pin lands on that card (seen). Confirmed: the anchor is product-card:nth-of-type(1) and the host has no text of its own, so the first-words guard accepts any card."
-  },
-  "visuals/svg-bar": {
-    "expect": "gap",
-    "why": "When the chart scales down, the pin stays at the old pixel distance from the SVG's corner and ends up off the bar (seen); same cause as transform/zoom-pan."
   },
   "spa-plain/jump-no-fallback": {
     "expect": "gap",

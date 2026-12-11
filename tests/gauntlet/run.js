@@ -6,6 +6,8 @@
 //     --viewports <list>   desktop sizes, e.g. 1280x800,1024x700 (default 1280x800); a case that fixes its own size keeps it
 //     --headed             show the browser
 //     --list               list the cases and exit
+//     --tool <dir>         run against the tool in <dir>/crittable instead of this checkout's
+//     --snaps <dir>        save a picture at every pin check (c1.png, c2.png …) and at a failure, per case, for compare.js
 // It places every note through the tool's own interface (the add key, a click or a drag on the element), then scrolls,
 // reloads, resizes, re-renders and navigates, and checks where the pin is. Each case's expected outcome is in
 // expectations.json: "pass" or "gap" (a known limit, with the reason). Results go to tests/gauntlet/results/latest.json and
@@ -19,6 +21,7 @@ const argv = process.argv.slice(2), opt = n => { const i = argv.indexOf(n); retu
 const only = argv.flatMap((a, i) => argv[i - 1] === '--only' ? a.split(',') : []);
 const repeat = Math.max(1, Number(opt('--repeat')) || 1);
 const viewports = (opt('--viewports') || '1280x800').split(',').map(s => { const [width, height] = s.split('x').map(Number); return { width, height }; });
+const toolDir = opt('--tool') ? path.resolve(opt('--tool')) : null, snapDir = opt('--snaps') ? path.resolve(opt('--snaps')) : null;
 const EXPECT = JSON.parse(fs.readFileSync(path.join(__dirname, 'expectations.json'), 'utf8'));
 const chosen = CASES.filter(c => !only.length || only.some(o => c.id.includes(o)));
 if (argv.includes('--list')) { for (const c of chosen) console.log(c.id.padEnd(40), (EXPECT[c.id] || {}).expect || 'pass', '-', c.title); process.exit(0); }
@@ -128,8 +131,27 @@ const harness = (page, base) => {
   };
   /* The tool re-checks whether an element can be seen about once a second (it keeps the answer that long), so a check
      waits up to SETTLE for the pin to catch up before it counts as failed. */
+  /* --snaps: a picture at every check, with the expected spot drawn on the page (outside <body>, never hit by the
+     pointer, so the tool neither sees nor measures it) */
+  t.checks = 0;
+  t.snap = async (label, note) => {
+    if (!t.snapDir) return;
+    const s = note ? await spot(note).catch(() => null) : null, b = note ? await t.box(note.g) : null;
+    await page.evaluate(([b, s, txt]) => {
+      const o = document.createElement('gauntlet-mark'); o.id = '__gmark';
+      o.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2147483646';
+      const box = b ? '<div style="position:fixed;left:' + (b.x - 3) + 'px;top:' + (b.y - 3) + 'px;width:' + (b.width + 6) + 'px;height:' + (b.height + 6) + 'px;outline:2px dashed #d0108a;border-radius:4px"></div>' : '';
+      const dot = s ? '<div style="position:fixed;left:' + (s.x - 9) + 'px;top:' + (s.y - 9) + 'px;width:18px;height:18px;border:2px solid #d0108a;border-radius:50%"></div>' : '';
+      const cap = '<div style="position:fixed;left:8px;bottom:8px;font:600 13px system-ui;background:#d0108a;color:#fff;padding:3px 8px;border-radius:4px">' + txt + '</div>';
+      o.innerHTML = box + dot + cap; document.documentElement.appendChild(o);
+    }, [b, s, label]).catch(() => {});
+    fs.mkdirSync(t.snapDir, { recursive: true });
+    await page.screenshot({ path: path.join(t.snapDir, (t.checks ? 'c' + t.checks : 'x') + (label.startsWith('FAILED') ? '-fail' : '') + '.png') }).catch(() => {});
+    await page.evaluate(() => { const o = document.getElementById('__gmark'); if (o) o.remove(); }).catch(() => {});
+  };
   const settle = async (fn) => { const until = Date.now() + SETTLE; for (;;) { try { return await fn(); } catch (e) { if (!(e instanceof Miss) || Date.now() > until) throw e; await sleep(150); } } };
-  t.on = (note, msg, o) => settle(() => onNow(note, msg, o));
+  const checked = async (note, msg, run) => { t.checks++; try { await run(); await t.snap('check ' + t.checks + ': ' + (msg || 'pin on its spot'), note); } catch (e) { await t.snap('check ' + t.checks + ' failed: ' + (msg || ''), note); throw e; } };
+  t.on = (note, msg, o) => checked(note, msg || 'on its spot', () => settle(() => onNow(note, msg, o)));
   const onNow = async (note, msg, { byShare = false, onTop = false, tol = TOL } = {}) => {
     const p = await t.pin(note), s = await spot(note, byShare);
     t.check(p && p.visible, (msg ? msg + ': ' : '') + 'pin ' + note.n + ' (' + note.g + ') is not shown');
@@ -138,9 +160,9 @@ const harness = (page, base) => {
     t.check(Math.abs(dx) <= tol && Math.abs(dy) <= tol, (msg ? msg + ': ' : '') + 'pin ' + note.n + ' is ' + Math.round(dx) + ',' + Math.round(dy) + 'px off its spot on ' + note.g);
     if (onTop) t.check(p.top !== false, (msg ? msg + ': ' : '') + 'pin ' + note.n + ' is drawn underneath something');
   };
-  t.off = (note, msg) => settle(async () => { const p = await t.pin(note); t.check(!p || !p.visible, (msg ? msg + ': ' : '') + 'pin ' + note.n + ' (' + note.g + ') is shown, and should not be'); });
+  t.off = (note, msg) => checked(note, (msg || '') + ' (pin should be hidden)', () => settle(async () => { const p = await t.pin(note); t.check(!p || !p.visible, (msg ? msg + ': ' : '') + 'pin ' + note.n + ' (' + note.g + ') is shown, and should not be'); }));
   /* shown on its own element, or not shown at all; never on something else */
-  t.onOrOff = async (note, msg) => { await sleep(SETTLE); const p = await t.pin(note); if (p && p.visible) await onNow(note, msg + ' (shown, so it must be on its own element)'); };
+  t.onOrOff = (note, msg) => checked(note, msg + ' (on its own element, or hidden)', async () => { await sleep(SETTLE); const p = await t.pin(note); if (p && p.visible) await onNow(note, msg + ' (shown, so it must be on its own element)'); });
   t.row = async note => {
     await t.panel(true);
     const r = await page.evaluate(id => { const li = document.querySelector('pin-note-board').shadowRoot.querySelector('.scroll li[data-id="' + id + '"]');
@@ -157,7 +179,8 @@ const harness = (page, base) => {
     await t.wait(1800);
     await page.waitForFunction(() => !!document.querySelector('pin-note-board'), null, { timeout: 8000 }).catch(() => {});
   };
-  t.opened = async (note, msg, ms = 3000) => {
+  t.opened = (note, msg, ms) => checked(null, (msg ? msg + ': ' : '') + 'note opens', () => openedNow(note, msg, ms));
+  const openedNow = async (note, msg, ms = 3000) => {
     const until = Date.now() + ms; let ok = false;
     while (Date.now() < until && !ok) {
       ok = await page.evaluate(id => { const h = document.querySelector('pin-note-board'); const card = h && h.shadowRoot && h.shadowRoot.querySelector('.card.thread');
@@ -174,7 +197,7 @@ const harness = (page, base) => {
 };
 
 (async () => {
-  const servers = { fallback: await start({ port: 0, quiet: true }), nofallback: await start({ port: 0, fallback: false, quiet: true }) };
+  const servers = { fallback: await start({ port: 0, quiet: true, tool: toolDir }), nofallback: await start({ port: 0, fallback: false, quiet: true, tool: toolDir }) };
   const baseOf = k => 'http://127.0.0.1:' + servers[k].address().port;
   const browser = await pw.chromium.launch({ channel: 'chrome', headless: !argv.includes('--headed'), args: ['--disable-gpu'] });
   const results = [];
@@ -189,13 +212,15 @@ const harness = (page, base) => {
         const page = await ctx.newPage(), errs = [];
         page.on('pageerror', e => errs.push(String(e)));
         const t = harness(page, baseOf(c.server || 'fallback')); t.notes = [];
+        if (snapDir) t.snapDir = path.join(snapDir, c.id.replace(/\//g, '__') + (sizes.length > 1 ? '@' + vp.width : ''));
         const began = Date.now();
         try {
           await Promise.race([c.run(t), sleep(c.timeout || 60000).then(() => { throw new Miss('timed out'); })]);
           if (errs.length) throw new Miss('page errors: ' + errs.join(' | '));
           runs.push({ ok: true, ms: Date.now() - began, anchors: t.notes.map(n => ({ g: n.g, v: n.anchor.v, matches: n.matches })) });
         } catch (e) {
-          runs.push({ ok: false, ms: Date.now() - began, why: e instanceof Miss ? e.message : 'harness error: ' + (e.stack || e).toString().split('\n').slice(0, 3).join(' ') });
+          runs.push({ ok: false, at: t.checks, ms: Date.now() - began, why: e instanceof Miss ? e.message : 'harness error: ' + (e.stack || e).toString().split('\n').slice(0, 3).join(' ') });
+          if (t.snapDir) await t.snap('FAILED: ' + runs[runs.length - 1].why.slice(0, 140), t.notes[t.notes.length - 1]);
           /* a picture of the page as the case failed, for whoever reads the report */
           const shot = path.join(__dirname, 'results', 'shots', c.id.replace(/\//g, '__') + '.png');
           fs.mkdirSync(path.dirname(shot), { recursive: true }); await page.screenshot({ path: shot }).catch(() => {});
@@ -204,14 +229,14 @@ const harness = (page, base) => {
       const passes = runs.filter(r => r.ok).length, got = passes === runs.length ? 'pass' : passes === 0 ? 'fail' : 'flaky';
       const exp = (EXPECT[c.id] || {}).expect || 'pass';
       const verdict = got === 'flaky' ? 'FLAKY' : exp === 'pass' ? (got === 'pass' ? 'PASS' : 'REGRESSION') : (got === 'pass' ? 'GAP CLOSED' : 'KNOWN GAP');
-      const why = (runs.find(r => !r.ok) || {}).why || '';
+      const why = (runs.find(r => !r.ok) || {}).why || '', failedAt = (runs.find(r => !r.ok) || {}).at;
       const loose = ((runs.find(r => r.ok) || {}).anchors || []).filter(a => a.matches !== 1);
-      results.push({ id: c.id, fixture: c.fixture, title: c.title, viewport: vp.width + 'x' + vp.height, expect: exp, got, verdict, passes, runs: runs.length, why, gap: (EXPECT[c.id] || {}).why || '', loose });
+      results.push({ id: c.id, fixture: c.fixture, title: c.title, viewport: vp.width + 'x' + vp.height, expect: exp, got, verdict, passes, runs: runs.length, why, failedAt, gap: (EXPECT[c.id] || {}).why || '', loose });
       console.log(verdict.padEnd(11), c.id.padEnd(40), vp.width + 'x' + vp.height, why ? '- ' + why : '', loose.length ? '(suspect: anchor matches ' + loose.map(a => a.matches).join(',') + ' elements)' : '');
     }
   }
   await browser.close(); for (const s of Object.values(servers)) s.close();
-  const out = path.join(__dirname, 'results'); fs.mkdirSync(out, { recursive: true });
+  const out = snapDir || path.join(__dirname, 'results'); fs.mkdirSync(out, { recursive: true });
   const count = v => results.filter(r => r.verdict === v).length;
   const summary = { at: new Date().toISOString(), repeat, totals: { PASS: count('PASS'), 'KNOWN GAP': count('KNOWN GAP'), REGRESSION: count('REGRESSION'), FLAKY: count('FLAKY'), 'GAP CLOSED': count('GAP CLOSED') }, results };
   fs.writeFileSync(path.join(out, 'latest.json'), JSON.stringify(summary, null, 2));

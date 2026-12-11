@@ -7,13 +7,15 @@
 //   - a single-page app's fallback: any address under fixtures/spa-*/app/ answers with that app's index.html, so a reload
 //     or a link straight to a deep route works. --no-fallback turns it off, for the hosts that do not (GitHub Pages, S3);
 //   - a slow route: anything under fixtures/late/slow/ waits 1.5s before answering.
+// --tool <dir> serves /crittable/ from <dir>/crittable instead of this checkout's, to run the same fixtures against another
+// copy of the tool (the before/after pictures do: git archive <ref> crittable | tar -x -C <dir>).
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..', '..');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
   '.svg': 'image/svg+xml', '.png': 'image/png', '.md': 'text/plain; charset=utf-8' };
 
-function start({ port = 8870, fallback = true, quiet = false } = {}) {
+function start({ port = 8870, fallback = true, quiet = false, tool = null } = {}) {
   const server = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://x');
     let rel = decodeURIComponent(url.pathname);
@@ -24,7 +26,7 @@ function start({ port = 8870, fallback = true, quiet = false } = {}) {
       res.end(buf);
     });
     const go = () => {
-      let file = path.join(ROOT, rel);
+      let file = tool && rel.startsWith('/crittable/') ? path.join(tool, rel) : path.join(ROOT, rel);
       fs.stat(file, (err, st) => {
         if (!err && st.isDirectory()) {
           if (!rel.endsWith('/')) { res.writeHead(301, { location: rel + '/' + url.search }); res.end(); return; }
@@ -46,7 +48,7 @@ function start({ port = 8870, fallback = true, quiet = false } = {}) {
 }
 
 if (require.main === module) {
-  const a = process.argv.slice(2), at = a.indexOf('--port');
-  start({ port: at >= 0 ? Number(a[at + 1]) : 8870, fallback: !a.includes('--no-fallback') });
+  const a = process.argv.slice(2), at = a.indexOf('--port'), tl = a.indexOf('--tool');
+  start({ port: at >= 0 ? Number(a[at + 1]) : 8870, fallback: !a.includes('--no-fallback'), tool: tl >= 0 ? path.resolve(a[tl + 1]) : null });
 }
 module.exports = { start };

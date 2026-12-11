@@ -140,7 +140,7 @@ add('long-doc/jump-far', 'opening a far-down note from the list at the top of th
   await t.openFromList(n); await t.opened(n); t.check(await t.visible('bottom'), 'the paragraph was not brought into view'); await t.on(n);
 });
 add('long-doc/text-selection', 'a note on selected words keeps the words, and its pin, across a reload', async t => {
-  await t.go(F + 'long-doc/'); const n = await t.place('select', { select: [0.05, 0.4] });
+  await t.go(F + 'long-doc/'); const n = await t.place('select', { select: [0.05, 0.4], fy: 0.25 });
   t.check(n.anchor && n.anchor.sel && n.anchor.sel.text, 'the note did not keep the selected words');
   await t.reload(); await t.on(n); const r = await t.row(n); t.check(r && r.quote.trim(), 'the row does not quote the words');
 });
@@ -326,7 +326,7 @@ add('late/live-text', 'a pin on a ticking clock stays put while its text changes
   await t.go(F + 'late/'); const n = await t.place('clock'); await t.wait(3200); await t.on(n);
 });
 add('late/split-text', 'selected words that the page rewrites as separate text nodes keep their pin', async t => {
-  await t.go(F + 'late/'); const n = await t.place('split', { select: [0.05, 0.35] }); await t.wait(3500); await t.on(n);
+  await t.go(F + 'late/'); const n = await t.place('split', { select: [0.05, 0.35], fy: 0.25 }); await t.wait(3500); await t.on(n);
   const r = await t.row(n); t.check(r && r.quote.trim(), 'the row lost its quote');
 });
 add('late/hydration', 'content that arrives 1.5s after load: its pin appears soon after the content does', async t => {

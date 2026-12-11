@@ -28,7 +28,8 @@ catch (_) { console.error('gauntlet: playwright-core not found. Set PLAYWRIGHT_C
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 class Miss extends Error {}
-const TOL = 6;   // px: how far a pin may drift from its spot before it counts as moved
+const TOL = 6;
+const SETTLE = 1500;   // ms a pin may take to follow a change before a check fails   // px: how far a pin may drift from its spot before it counts as moved
 
 /* everything a case can do, bound to one page */
 const harness = (page, base) => {
@@ -123,7 +124,11 @@ const harness = (page, base) => {
     const b = await t.box(note.g); if (!b) return null;
     return byShare ? { x: b.x + b.width * note.fx, y: b.y + b.height * note.fy } : { x: b.x + note.ox, y: b.y + note.oy };
   };
-  t.on = async (note, msg, { byShare = false, onTop = false, tol = TOL } = {}) => {
+  /* The tool re-checks whether an element can be seen about once a second (it keeps the answer that long), so a check
+     waits up to SETTLE for the pin to catch up before it counts as failed. */
+  const settle = async (fn) => { const until = Date.now() + SETTLE; for (;;) { try { return await fn(); } catch (e) { if (!(e instanceof Miss) || Date.now() > until) throw e; await sleep(150); } } };
+  t.on = (note, msg, o) => settle(() => onNow(note, msg, o));
+  const onNow = async (note, msg, { byShare = false, onTop = false, tol = TOL } = {}) => {
     const p = await t.pin(note), s = await spot(note, byShare);
     t.check(p && p.visible, (msg ? msg + ': ' : '') + 'pin ' + note.n + ' (' + note.g + ') is not shown');
     t.check(s, (msg ? msg + ': ' : '') + 'element ' + note.g + ' is gone, yet pin ' + note.n + ' is shown');
@@ -131,9 +136,9 @@ const harness = (page, base) => {
     t.check(Math.abs(dx) <= tol && Math.abs(dy) <= tol, (msg ? msg + ': ' : '') + 'pin ' + note.n + ' is ' + Math.round(dx) + ',' + Math.round(dy) + 'px off its spot on ' + note.g);
     if (onTop) t.check(p.top !== false, (msg ? msg + ': ' : '') + 'pin ' + note.n + ' is drawn underneath something');
   };
-  t.off = async (note, msg) => { const p = await t.pin(note); t.check(!p || !p.visible, (msg ? msg + ': ' : '') + 'pin ' + note.n + ' (' + note.g + ') is shown, and should not be'); };
+  t.off = (note, msg) => settle(async () => { const p = await t.pin(note); t.check(!p || !p.visible, (msg ? msg + ': ' : '') + 'pin ' + note.n + ' (' + note.g + ') is shown, and should not be'); });
   /* shown on its own element, or not shown at all; never on something else */
-  t.onOrOff = async (note, msg) => { const p = await t.pin(note); if (p && p.visible) await t.on(note, msg + ' (shown, so it must be on its own element)'); };
+  t.onOrOff = async (note, msg) => { await sleep(SETTLE); const p = await t.pin(note); if (p && p.visible) await onNow(note, msg + ' (shown, so it must be on its own element)'); };
   t.row = async note => {
     await t.panel(true);
     const r = await page.evaluate(id => { const li = document.querySelector('pin-note-board').shadowRoot.querySelector('.scroll li[data-id="' + id + '"]');

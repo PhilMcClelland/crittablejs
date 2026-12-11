@@ -171,11 +171,16 @@
   /* initials from the words of a name, leaving out a part in brackets ("Ben (Gavin's space)" is B) and anything that is not a letter or a digit */
   const initials = s => s.trim().split(/\s+/).map(w => (w.match(/[\p{L}\p{N}]/u) || [''])[0]).join('').slice(0, 2);
   const lettersOf = name => (initials(String(name).replace(/\([^)]*\)?/g, ' ')) || initials(String(name)) || '?').toUpperCase();
+  /* NOTE LINK: an address that opens one note carries crittable=<note id> after the #, beside the store's k= if there is
+     one: #crittable=… on a page, #k=…&crittable=… in a circle, #/route?crittable=… on a page routed by its hash. Like
+     the key, it never reaches the page's server. It is not part of the page: the tool opens the note and takes it out. */
+  const LINKED = /(^#|[?&])crittable=([A-Za-z0-9_-]{1,200})(?=&|$)/;
+  const unlinked = hash => hash.replace(LINKED, '$1').replace(/[?&]$/, '').replace('?&', '?').replace('#&', '#').replace(/^#$/, '');
   const whereAmI = () => {
     const { pathname, search, hash } = location;
     const trimmed = /\/index\.html?$/.test(pathname) ? pathname.slice(0, pathname.lastIndexOf('/') + 1) : pathname;
     /* a hash route counts as part of the page; a share key riding in it (k=…, see backends/persistable) does not */
-    const route = hash.replace(/([?&])k=[A-Za-z0-9_-]{16,200}(?=&|$)/, '$1').replace(/[?&]$/, '').replace('?&', '?');
+    const route = unlinked(hash.replace(/([?&])k=[A-Za-z0-9_-]{16,200}(?=&|$)/, '$1').replace(/[?&]$/, '').replace('?&', '?'));
     return (trimmed || '/') + search + (/^#[\/!]./.test(route) ? route : '');
   };
   /* Two addresses are the same page when a person would say so, whatever the address says exactly. The stored route
@@ -1726,6 +1731,8 @@ aside.fail .listing{display:none}
     const more = iconBtn('more', { 'aria-label': 'More options', 'aria-haspopup': 'menu', 'aria-expanded': String(cardMenu), on: { click: () => { cardMenu = !cardMenu; if (cardMenu && openMenu()) flipMenu(openMenu()[1], false); drawThread(); } } });
     const pick = fn => () => { cardMenu = false; fn(); };
     const moreMenu = build('div', { class: 'menu', role: 'menu', 'aria-label': 'Note options', hidden: !cardMenu },
+      /* MENU.NoteLink: the menu stays open, and the item says "Link copied" for two seconds, as MENU.ShareCopied does */
+      build('button', { type: 'button', role: 'menuitem', 'data-note-link': '1', text: noteCopied === th.id ? 'Link copied' : 'Copy link to this note', on: { click: () => copyNoteLink(th) } }),
       build('button', { type: 'button', role: 'menuitem', text: 'Mark as unread', disabled: isFresh(th), on: { click: pick(() => markUnread(th.id)) } }),
       build('button', { type: 'button', role: 'menuitem', text: 'Move pin', disabled: READ_ONLY, 'aria-describedby': READ_ONLY ? 'pw-why-not' : null, on: { click: pick(() => startMove(th.id)) } }),
       build('hr'),
@@ -2226,6 +2233,31 @@ aside.fail .listing{display:none}
   const SHARE = 'Copy link to share';
   const linkOf = () => { try { return (SHARED && typeof depot.link === 'function' && depot.link()) || null; } catch (_) { return null; } };
   const CAN_SHARE = !!linkOf();
+  /* the address of one note: its page, its hash route if it has one, the store's key if the store has a circle */
+  const noteLink = th => {
+    const u = new URL(th.route, location.href), k = (/(?:^#|[&?\/])k=([A-Za-z0-9_-]{16,200})(?=$|[&\/])/.exec((linkOf() || '').replace(/^[^#]*/, '')) || [])[1];
+    const route = /^#[\/!]./.test(u.hash) ? u.hash : '';
+    const extra = (k ? 'k=' + k + '&' : '') + 'crittable=' + encodeURIComponent(th.id);
+    u.hash = route ? route + (route.includes('?') ? '&' : '?') + extra : extra;
+    return u.href;
+  };
+  let noteCopied = null;
+  const copyNoteLink = async th => {
+    try { await navigator.clipboard.writeText(noteLink(th)); }
+    catch (_) { warn('The link could not be copied.'); return; }
+    noteCopied = th.id; announce('Link copied'); drawThread();
+    setTimeout(() => { if (noteCopied === th.id) { noteCopied = null; if (W.openId === th.id) drawThread(); } }, TIME.copied);
+  };
+  /* a note link in the address: taken out at once (it is not part of the page), and its note opened once notes are in */
+  const takeLinked = () => {
+    const m = LINKED.exec(location.hash); if (!m) return null;
+    try { history.replaceState(history.state, '', location.pathname + location.search + unlinked(location.hash)); } catch (_) { /* not allowed here */ }
+    return m[2];
+  };
+  const openLinked = id => {
+    if (lookup(id)) jumpTo(id);
+    else warn('The note in this link could not be found. It may have been deleted.');
+  };
   const copyLink = async (btn, rest) => {
     const link = linkOf();
     try { if (!link) throw new Error('no link'); await navigator.clipboard.writeText(link); }
@@ -2570,6 +2602,9 @@ aside.fail .listing{display:none}
 
   /* ---------- routes and page changes ---------- */
   const routeChanged = () => {
+    /* a note link put into this tab's address: taken out, and its note opened */
+    const linked = booted && takeLinked();
+    if (linked) setTimeout(() => openLinked(linked), TIME.arrive);
     let next = whereAmI();
     /* a plain #section link on a page routed by its hash leaves the hash route behind in the address, but not the page */
     if (/#[\/!]./.test(W.route) && !/#[\/!]./.test(next) && W.route.split('#')[0] === next) next = W.route;
@@ -2745,17 +2780,18 @@ aside.fail .listing{display:none}
     if (!W.loadFailed) saveName();
     booted = true;
     startSync();
-    const pending = handoff.take();
-    if (pending) setTimeout(() => { if (pending.sidebar) toggleSide(true); if (lookup(pending.id)) jumpTo(pending.id); }, TIME.arrive);
+    const linked = takeLinked(), pending = handoff.take();
+    if (linked) setTimeout(() => openLinked(linked), TIME.arrive);
+    else if (pending) setTimeout(() => { if (pending.sidebar) toggleSide(true); if (lookup(pending.id)) jumpTo(pending.id); }, TIME.arrive);
     if (typeof OPTS.stateSheet === 'function') {
       /* PARTS: specimens are made by the product's own builders, with `spec` and the card's state set for the length of one build */
       const as = (th, v, fn) => {
-        const saved = [spec, editing, askDelete, editReply, askReply, cardMenu, cardErr, replyDraft, W.selected, W.status[th.id]], busy = inFlight.has(th.id);
+        const saved = [spec, editing, askDelete, editReply, askReply, cardMenu, cardErr, replyDraft, W.selected, W.status[th.id], noteCopied], busy = inFlight.has(th.id);
         spec = { id: th.id, n: v.n || 4, fresh: !!v.unread, phase: v.phase };
         editing = v.editing ? th.id : null; askDelete = !!v.askDelete; editReply = v.editReply ? th.replies[v.editReply - 1] : null; askReply = v.askReply ? th.replies[v.askReply - 1] : null;
-        cardMenu = !!v.menu; cardErr = v.err || ''; replyDraft = v.replyText || ''; if (v.sel) W.selected = th.id; if (v.phase) W.status[th.id] = v.phase; if (v.busy) inFlight.add(th.id);
+        cardMenu = !!v.menu; noteCopied = v.linkCopied ? th.id : null; cardErr = v.err || ''; replyDraft = v.replyText || ''; if (v.sel) W.selected = th.id; if (v.phase) W.status[th.id] = v.phase; if (v.busy) inFlight.add(th.id);
         try { return fn(); }
-        finally { [spec, editing, askDelete, editReply, askReply, cardMenu, cardErr, replyDraft, W.selected] = saved; if (saved[9] === undefined) delete W.status[th.id]; else W.status[th.id] = saved[9]; if (!busy) inFlight.delete(th.id); }
+        finally { [spec, editing, askDelete, editReply, askReply, cardMenu, cardErr, replyDraft, W.selected] = saved; noteCopied = saved[10]; if (saved[9] === undefined) delete W.status[th.id]; else W.status[th.id] = saved[9]; if (!busy) inFlight.delete(th.id); }
       };
       let clones = 0;
       const bare = el => { el.removeAttribute('style'); el.removeAttribute('id'); el.querySelectorAll('[id]').forEach(n => n.removeAttribute('id')); return el; };

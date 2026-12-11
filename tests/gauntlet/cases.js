@@ -199,7 +199,7 @@ add('tabs/reveal-tab', 'tabs that answer crittable:reveal: opening a note on a h
   await t.page.click('#tabs-polite [data-for="t-general"]'); await t.wait(400); await t.off(n, 'tab hidden');
   await t.openFromList(n); await t.opened(n); await t.on(n);
 });
-add('tabs/plain-tab', 'tabs that know nothing of the tool: the note still opens (as a dialog) and its row says hidden', async t => {
+add('tabs/plain-tab', 'tabs that know nothing of the tool: the pin hides with its tab, and the note still opens from the list', async t => {
   await t.go(F + 'tabs/'); await t.page.click('#tabs-plain [data-for="p-security"]'); const n = await t.place('plain-tab');
   await t.page.click('#tabs-plain [data-for="p-profile"]'); await t.wait(400); await t.off(n);
   await t.openFromList(n); await t.opened(n);
@@ -283,9 +283,10 @@ add('rerender/new-deploy', 'after a deploy changes every CSS-in-JS hash and gene
   await t.page.evaluate(() => { location.hash = 'build=2'; }); await t.wait(1500);
   await t.onOrOff(a, 'team title'); await t.onOrOff(b, 'hobby price'); await t.on(a, 'team title'); await t.on(b, 'hobby price');
 });
-add('rerender/generated-ids', 'buttons with generated ids (headlessui-menu-button-N, new each load): pin follows across reload', async t => {
-  await t.go(F + 'rerender/'); const n = await t.place('cta-hobby');
-  await t.reload(); await t.wait(500); await t.onOrOff(n, 'after reload'); await t.on(n, 'after reload');
+add('rerender/generated-ids', 'generated ids (headlessui-menu-button-N, :rN:) shift by one when a component mounts above: the pin stays on its own button', async t => {
+  await t.go(F + 'rerender/'); const n = await t.place('cta-pro');
+  await t.page.evaluate(() => { location.hash = 'shift=1'; }); await t.wait(1500);
+  await t.onOrOff(n, 'ids shifted'); await t.on(n, 'ids shifted');
 });
 
 add('reorder/insert-above', 'rows added above: a pin stays on its own row or says it is lost, never on a neighbour', async t => {
@@ -346,13 +347,13 @@ add('late/infinite-scroll', 'a note on post 25 (loaded by scrolling): after a re
 });
 
 /* ---------- roots the page's selectors cannot reach ---------- */
-add('shadow/inside-component', 'a note on a button inside an open shadow root stays on that button across reload and reorder', async t => {
-  await t.go(F + 'shadow/');
-  const b = await t.page.locator('product-card >> nth=0').locator('button').boundingBox();
-  await t.page.evaluate(() => document.querySelector('product-card').setAttribute('data-g', 'shoe-card'));
-  const n = await t.place('shoe-card', { fx: (b.x + b.width / 2 - (await t.box('shoe-card')).x) / (await t.box('shoe-card')).width, fy: 0.5 });
-  await t.page.evaluate(() => { const c = document.createElement('product-card'); c.setAttribute('name', 'Wool socks'); c.setAttribute('price', '12'); document.querySelector('main').insertBefore(c, document.querySelector('product-card')); }); await t.wait(600);
-  await t.on(n, 'after a card was inserted before it');
+add('shadow/inside-component', 'a note on a button inside a shadow root stays on that button after a reload with another card mounted above it', async t => {
+  await t.go(F + 'shadow/'); await t.page.evaluate(() => document.querySelector('product-card').setAttribute('data-g', 'shoe-card'));
+  const b = await t.page.locator('product-card >> nth=0').locator('button').boundingBox(), h = await t.box('shoe-card');
+  const n = await t.place('shoe-card', { fx: (b.x + b.width / 2 - h.x) / h.width, fy: 0.5 });
+  await t.page.goto('about:blank'); await t.go(F + 'shadow/#extra');
+  await t.page.evaluate(() => { const c = [...document.querySelectorAll('product-card')].find(e => e.getAttribute('name') === 'Trail shoe'); c.setAttribute('data-g', 'shoe-card'); });
+  await t.onOrOff(n, 'Wool socks mounted above'); await t.on(n, 'Wool socks mounted above');
 });
 add('shadow/anchor-depth', 'the note is anchored to the element inside the shadow root, not just its host', async t => {
   await t.go(F + 'shadow/'); await t.page.evaluate(() => document.querySelector('product-card').setAttribute('data-g', 'shoe-card'));
@@ -372,8 +373,8 @@ add('iframe/inside-frame', 'a note can be placed on text inside a same-origin if
 
 /* ---------- visuals ---------- */
 add('visuals/svg-bar', 'a note on one bar of an SVG chart stays on the bar when the chart resizes', async t => {
-  await t.go(F + 'visuals/'); const n = await t.place('svg-bar', { fx: 0.5, fy: 0.2 });
-  await t.resize(900, 800); await t.on(n, 'narrower window', { byShare: true });
+  await t.go(F + 'visuals/'); const n = await t.place('svg-bar', { fx: 0.5, fy: 0.9 });
+  await t.resize(700, 800); await t.on(n, 'narrower window', { byShare: true });
 }, { viewport: { width: 1280, height: 800 } });
 add('visuals/canvas', 'a note on a canvas keeps its spot across a reload', async t => {
   await t.go(F + 'visuals/'); const n = await t.place('canvas', { fx: 0.7, fy: 0.6 }); await t.reload(); await t.on(n);

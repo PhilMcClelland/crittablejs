@@ -87,7 +87,9 @@ const harness = (page, base) => {
     await t.calm();
     await page.mouse.move(2, 2);   // off the pin: a pointer resting on a pin opens its preview card, which moves the pin
     await t.wait(600);   // and the page takes back the room the list had
-    const note = { id: made.id, route: made.route, n, g, fx: (x - b.x) / b.width, fy: (y - b.y) / b.height, ox: x - b.x, oy: y - b.y, anchor: made.anchor, text };
+    /* how many elements the anchor matches right now: more than one means the pin is only right while the tool still holds the element */
+    const matches = await page.evaluate(a => { try { return a.k === 'css' ? document.querySelectorAll(a.v).length : [...document.getElementsByTagName(a.tag)].filter(e => e.textContent.trim() === a.v).length; } catch (_) { return -1; } }, made.anchor);
+    const note = { matches, id: made.id, route: made.route, n, g, fx: (x - b.x) / b.width, fy: (y - b.y) / b.height, ox: x - b.x, oy: y - b.y, anchor: made.anchor, text };
     /* the pin's own shape puts its centre a fixed distance from the spot: learnt here, while the spot is known */
     const p = await t.pin(note);
     t.check(p && p.visible, 'the new pin on ' + g + ' is not shown');
@@ -186,12 +188,12 @@ const harness = (page, base) => {
         await ctx.addInitScript(() => { window.GAUNTLET_HEADLESS = true; });
         const page = await ctx.newPage(), errs = [];
         page.on('pageerror', e => errs.push(String(e)));
-        const t = harness(page, baseOf(c.server || 'fallback'));
+        const t = harness(page, baseOf(c.server || 'fallback')); t.notes = [];
         const began = Date.now();
         try {
           await Promise.race([c.run(t), sleep(c.timeout || 60000).then(() => { throw new Miss('timed out'); })]);
           if (errs.length) throw new Miss('page errors: ' + errs.join(' | '));
-          runs.push({ ok: true, ms: Date.now() - began });
+          runs.push({ ok: true, ms: Date.now() - began, anchors: t.notes.map(n => ({ g: n.g, v: n.anchor.v, matches: n.matches })) });
         } catch (e) {
           runs.push({ ok: false, ms: Date.now() - began, why: e instanceof Miss ? e.message : 'harness error: ' + (e.stack || e).toString().split('\n').slice(0, 3).join(' ') });
           /* a picture of the page as the case failed, for whoever reads the report */
@@ -203,8 +205,9 @@ const harness = (page, base) => {
       const exp = (EXPECT[c.id] || {}).expect || 'pass';
       const verdict = got === 'flaky' ? 'FLAKY' : exp === 'pass' ? (got === 'pass' ? 'PASS' : 'REGRESSION') : (got === 'pass' ? 'GAP CLOSED' : 'KNOWN GAP');
       const why = (runs.find(r => !r.ok) || {}).why || '';
-      results.push({ id: c.id, fixture: c.fixture, title: c.title, viewport: vp.width + 'x' + vp.height, expect: exp, got, verdict, passes, runs: runs.length, why, gap: (EXPECT[c.id] || {}).why || '' });
-      console.log(verdict.padEnd(11), c.id.padEnd(40), vp.width + 'x' + vp.height, why ? '- ' + why : '');
+      const loose = ((runs.find(r => r.ok) || {}).anchors || []).filter(a => a.matches !== 1);
+      results.push({ id: c.id, fixture: c.fixture, title: c.title, viewport: vp.width + 'x' + vp.height, expect: exp, got, verdict, passes, runs: runs.length, why, gap: (EXPECT[c.id] || {}).why || '', loose });
+      console.log(verdict.padEnd(11), c.id.padEnd(40), vp.width + 'x' + vp.height, why ? '- ' + why : '', loose.length ? '(suspect: anchor matches ' + loose.map(a => a.matches).join(',') + ' elements)' : '');
     }
   }
   await browser.close(); for (const s of Object.values(servers)) s.close();
@@ -213,7 +216,7 @@ const harness = (page, base) => {
   const summary = { at: new Date().toISOString(), repeat, totals: { PASS: count('PASS'), 'KNOWN GAP': count('KNOWN GAP'), REGRESSION: count('REGRESSION'), FLAKY: count('FLAKY'), 'GAP CLOSED': count('GAP CLOSED') }, results };
   fs.writeFileSync(path.join(out, 'latest.json'), JSON.stringify(summary, null, 2));
   fs.writeFileSync(path.join(out, 'latest.md'), '# Gauntlet results, ' + summary.at + '\n\n' + Object.entries(summary.totals).map(([k, v]) => k + ': ' + v).join(' · ') + '\n\n| verdict | case | size | detail |\n|---|---|---|---|\n' +
-    results.map(r => '| ' + r.verdict + ' | ' + r.id + ' | ' + r.viewport + ' | ' + (r.why || '').replace(/\|/g, '/') + (r.gap && r.verdict !== 'PASS' ? ' (known: ' + r.gap.replace(/\|/g, '/') + ')' : '') + ' |').join('\n') + '\n');
+    results.map(r => '| ' + r.verdict + ' | ' + r.id + ' | ' + r.viewport + ' | ' + (r.why || '').replace(/\|/g, '/') + (r.gap && r.verdict !== 'PASS' ? ' (known: ' + r.gap.replace(/\|/g, '/') + ')' : '') + (r.loose && r.loose.length ? ' SUSPECT PASS: anchor ' + r.loose.map(a => a.v + ' matches ' + a.matches).join('; ') : '') + ' |').join('\n') + '\n');
   console.log('\n' + Object.entries(summary.totals).map(([k, v]) => k + ' ' + v).join(' · ') + '\nresults: ' + path.join(out, 'latest.md'));
   process.exit(summary.totals.REGRESSION ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(2); });

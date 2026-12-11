@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/tests/gauntlet/fixtures/fixture.css"><title>Re-render churn</title>
 <script src="/tests/gauntlet/kit.js" data-group="rerender"></script></head>
 <body>
-<header class="top"><b>Pricing</b><nav><a href="#build=1">Build 1</a><a href="#build=2">Build 2 (a new deploy: new class hashes and ids)</a></nav><label><input type="checkbox" id="pause"> pause re-renders</label></header>
+<header class="top"><b>Pricing</b><nav><a href="#build=1">Build 1</a><a href="#build=2">Build 2 (a new deploy: new class hashes)</a><a href="#shift=1">Ids shifted by one</a></nav><label><input type="checkbox" id="pause"> pause re-renders</label></header>
 <div id="app"></div>
 <script>
 /* What a framework app's DOM looks like to the tool:
@@ -15,7 +15,9 @@
   addEventListener('hashchange', function () { location.reload(); });
   var hash = function (s) { var h = 5381; s = s + build; for (var i = 0; i < s.length; i++) h = (h * 33 + s.charCodeAt(i)) >>> 0; return h.toString(36).slice(0, 6); };
   var uuid = function () { return 'xxxxxxxx-xxxx-4xxx'.replace(/x/g, function () { return (Math.random() * 16 | 0).toString(16); }); };
-  var seed = Math.floor(Math.random() * 90) + 3;
+  /* generated ids count up from where the app's other components left off: #shift=1 is one more component mounted above,
+     which moves every id by one, so Pro's old id now belongs to Hobby */
+  var seed = 10 + Number((/shift=(\d+)/.exec(location.hash) || [0, 0])[1]);
   var plans = [['Hobby', 0], ['Pro', 12], ['Team', 40]];
   var render = function () {
     n++;

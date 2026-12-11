@@ -18,6 +18,7 @@ customElements.define('product-card', class extends HTMLElement {
       '<div class="c"><div><h2 class="name">' + n + '</h2><p class="price">$' + this.getAttribute('price') + '</p></div><button class="buy">Buy ' + n + '</button></div>';
   }
 });
+if (/extra/.test(location.hash)) { var c = document.createElement('product-card'); c.setAttribute('name', 'Wool socks'); c.setAttribute('price', '12'); document.querySelector('main').insertBefore(c, document.querySelector('product-card')); }
 </script>
 <script src="/crittable/crittable.js"></script>
 </body></html>

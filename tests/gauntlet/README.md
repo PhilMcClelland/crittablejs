@@ -45,6 +45,11 @@ Each case states what should be true. `expectations.json` says whether the tool 
 | GAP CLOSED | a known gap now passes: move it to `pass` in `expectations.json` |
 | FLAKY | passed some runs and failed others |
 
+A passing case whose anchor matched more than one element when it was made is marked SUSPECT PASS in `latest.md`: it may be
+right only because the tool still holds the element. Check it with a fresh lookup (a reload, or the target moved off first
+place). It is a hint, not a verdict: `mpa/index-equivalence` is marked and is a real pass, because the tool's first-words
+guard rejects the wrong match and a spare anchor finds the card.
+
 Results are written to `results/latest.json` and `results/latest.md` (git-ignored); failures get a screenshot in
 `results/shots/`.
 

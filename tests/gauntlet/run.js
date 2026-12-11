@@ -136,7 +136,9 @@ const harness = (page, base) => {
   t.checks = 0;
   t.snap = async (label, note) => {
     if (!t.snapDir) return;
-    const s = note ? await spot(note).catch(() => null) : null, b = note ? await t.box(note.g) : null;
+    /* a quick look only: on a check where the element is not on this route, waiting for it would use up the case's time */
+    const b = note ? await t.el(note.g).boundingBox({ timeout: 300 }).catch(() => null) : null;
+    const s = b ? { x: b.x + note.ox, y: b.y + note.oy } : null;
     await page.evaluate(([b, s, txt]) => {
       const o = document.createElement('gauntlet-mark'); o.id = '__gmark';
       o.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2147483646';

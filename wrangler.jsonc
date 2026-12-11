@@ -8,5 +8,15 @@
   "assets": { "directory": "./dist" },
   "workers_dev": false,
   "preview_urls": false,
-  "routes": [{ "pattern": "crittablejs.philmcclelland.com", "custom_domain": true }]
+  "routes": [{ "pattern": "crittablejs.philmcclelland.com", "custom_domain": true }],
+  // Staging: `npx wrangler@4 deploy --env staging` publishes the checkout's last commit to crittablejs-staging.philmcclelland.com
+  // with the gauntlet's test pages added and search engines asked to stay away. Branches go here; production is deployed
+  // from main after a look at staging.
+  "env": {
+    "staging": {
+      "name": "crittablejs-staging",
+      "build": { "command": "STAGING=1 sh scripts/build_site.sh" },
+      "routes": [{ "pattern": "crittablejs-staging.philmcclelland.com", "custom_domain": true }]
+    }
+  }
 }

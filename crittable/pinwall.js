@@ -2244,7 +2244,7 @@ aside.fail .listing{display:none}
   let noteCopied = null;
   const copyNoteLink = async th => {
     try { await navigator.clipboard.writeText(noteLink(th)); }
-    catch (_) { warn('The link could not be copied.'); return; }
+    catch (_) { fail(th.id, 'The link could not be copied.'); drawThread(); return; }
     noteCopied = th.id; announce('Link copied'); drawThread();
     setTimeout(() => { if (noteCopied === th.id) { noteCopied = null; if (W.openId === th.id) drawThread(); } }, TIME.copied);
   };

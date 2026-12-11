@@ -426,6 +426,24 @@ add('iframe/inside-frame', 'a note can be placed on text inside a same-origin if
   t.check(after.some(th => th.anchor && !/iframe/.test(th.anchor.v)), 'the note was anchored to the <iframe> element, not to the text inside it');
 });
 
+add('iframe/frame-own-tool', 'a frame that loads the tool itself: a note placed inside it lands on the text and follows the frame\'s scroll', async t => {
+  await t.go(F + 'iframe/own.html'); await t.wait(800);
+  const fr = t.page.frameLocator('iframe.preview-frame'), frame = t.page.frames().find(f => /inner-own/.test(f.url()));
+  await frame.evaluate(() => { localStorage.removeItem('gauntlet-iframe-inner.threads'); }); await frame.evaluate(() => location.reload()); await t.wait(1200);
+  const f2 = t.page.frames().find(f => /inner-own/.test(f.url()));
+  await fr.locator('h1').click(); await f2.evaluate(() => document.activeElement && document.activeElement.blur());
+  await t.page.keyboard.press('c'); await t.wait(700);
+  await f2.evaluate(() => { const b = document.querySelector('pin-note-board').shadowRoot.querySelector('aside button[aria-label="Close list"]'); if (b && b.offsetParent) b.click(); }); await t.wait(400);
+  const box = await fr.locator('[data-g="inner-copy"]').boundingBox(); await t.page.mouse.click(box.x + 30, box.y + box.height * 0.3); await t.wait(500);
+  await t.page.keyboard.type('note inside the frame'); await t.page.keyboard.press('Enter'); await t.wait(900);
+  const th = await f2.evaluate(() => JSON.parse(localStorage.getItem('gauntlet-iframe-inner.threads') || '[]'));
+  t.check(th.length === 1, 'the frame\'s tool made ' + th.length + ' notes');
+  const where = async () => f2.evaluate(() => { const el = document.querySelector('[data-g="inner-copy"]').getBoundingClientRect(); const p = [...document.querySelector('pin-note-board').shadowRoot.querySelectorAll('.pin:not(.draft)')].map(x => x.getBoundingClientRect()).find(r => r.width); return p ? Math.round(p.top - el.top) : null; });
+  const g1 = await where(); t.check(g1 !== null, 'no pin drawn in the frame');
+  await f2.evaluate(() => window.scrollBy(0, 40)); await t.wait(500);
+  const g2 = await where(); t.check(g2 !== null && Math.abs(g2 - g1) <= 2, 'the pin did not follow the frame\'s scroll (' + g1 + ' then ' + g2 + ')');
+});
+
 /* ---------- visuals ---------- */
 add('visuals/svg-bar', 'a note on one bar of an SVG chart stays on the bar when the chart resizes', async t => {
   await t.go(F + 'visuals/'); const n = await t.place('svg-bar', { fx: 0.5, fy: 0.9 });

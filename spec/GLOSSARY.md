@@ -482,7 +482,7 @@ Sections 1 to 9 name the states. This section says what kind of work each surfac
 - **Canonical examples**: A muted row says why; Row and pin point at each other; An empty list offers the way out; A note on another page is opened there.
 
 ### Menu
-- **Editing**: a setting takes effect as it is picked. A checkbox leaves the menu open; a choice or an action closes it.
+- **Editing**: a setting takes effect as it is picked. A checkbox leaves the menu open; a choice or an action closes it, except a copy (`MENU.ShareCopied`, `MENU.NoteLinkCopied`): the item's own words are the only sign it worked, so the menu stays open long enough to read them.
 - **Density**: a short list. If it needs scrolling it is holding too much.
 - **Primary action**: none. Every item is equal, except that a destructive item goes last.
 - **Element roles allowed**: control, and status for the current choice (dot plus wash) and a checked box.

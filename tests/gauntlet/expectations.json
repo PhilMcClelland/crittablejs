@@ -2,15 +2,15 @@
   "_about": "Cases the tool is not expected to pass today (crittable 0.6.0, 2026-12-11), each with what was seen and, where it was traced, why. 'Confirmed' means the stored anchor was inspected; otherwise the cause is read from crittable/pinwall.js. 'BUG' marks a pin shown on the wrong element, which is worse than a lost one. Every case not listed is expected to pass.",
   "top-layer/dialog-scroll": {
     "expect": "gap",
-    "why": "The tool's layer is in the page, below the top layer: inside a showModal() dialog the pin is drawn underneath the dialog."
+    "why": "The tool's layer is in the page, below the top layer, so inside a showModal() dialog the pin is drawn underneath. Raising the tool into the top layer (a manual popover shown after the dialog) was tried and does not help: while a modal dialog is open everything outside it is inert, so the raised pins and cards could be seen but not clicked (Chrome 158, checked 2026-12-11). The way out would be to move the tool inside the open dialog, which is a bigger change."
   },
   "top-layer/popover": {
     "expect": "gap",
-    "why": "A pin on an element in a popover (top layer) is not shown."
+    "why": "A pin on an element in a popover (top layer) is drawn below it. Raising the tool into the top layer would show it, but a click on the raised tool counts as outside the page's popover, so light dismiss would close the popover the moment its note is opened. Left for a design that moves the tool inside the popover."
   },
   "iframe/inside-frame": {
     "expect": "gap",
-    "why": "Clicks inside a same-origin iframe go to the frame's document; the tool in the parent page never sees them, so no note is made."
+    "why": "By design, for now: the tool marks its own document. A click inside a frame lands on the frame's document, which the outer tool cannot see. Load the tool in the framed page as well (the iframe/frame-own-tool case shows that this works)."
   },
   "spa-plain/jump-no-fallback": {
     "expect": "gap",

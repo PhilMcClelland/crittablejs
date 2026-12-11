@@ -307,7 +307,8 @@
       "path": "/tests/gauntlet/fixtures/iframe/",
       "why": "A page from the same site inside an <iframe> (Storybook canvas, email preview). Clicks inside it go to the frame's document.",
       "steps": [
-        "Press the add key and click the text inside the frame: is a note made? On what?"
+        "Press the add key and click the text inside the frame: is a note made? On what?",
+        "Open /tests/gauntlet/fixtures/iframe/own.html: the framed page loads the tool itself. Click inside the frame, press c, and leave a note on its text; scroll the frame and the pin follows."
       ]
     },
     {

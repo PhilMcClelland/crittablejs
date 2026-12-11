@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/tests/gauntlet/fixtures/fixture.css"><title>Frame with its own tool · Same-origin iframe</title>
+<script src="/tests/gauntlet/kit.js" data-group="iframe"></script></head>
+<body>
+<header class="top"><b>Embedded preview</b></header>
+<main>
+<p class="outer-copy" data-g="outer">The frame below is a page from this same site (a Storybook canvas, an email preview, an embedded form).</p>
+<iframe class="preview-frame" data-g="frame" src="inner-own.html" style="width:100%;height:360px;border:1px solid #ddd;border-radius:10px;background:#fff" title="Preview"></iframe>
+</main>
+<script src="/crittable/crittable.js"></script>
+</body></html>

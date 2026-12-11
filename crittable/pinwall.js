@@ -2256,7 +2256,8 @@ aside.fail .listing{display:none}
   };
   const openLinked = id => {
     if (lookup(id)) jumpTo(id);
-    else warn('The note in this link could not be found. It may have been deleted.');
+    /* notes that could not be loaded already say so; "deleted" would be a guess, and wrong */
+    else if (!W.loadFailed) warn('The note in this link could not be found. It may have been deleted.');
   };
   const copyLink = async (btn, rest) => {
     const link = linkOf();

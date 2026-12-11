@@ -471,6 +471,13 @@ const seeded = fail => `(() => { const rows = [
       await page.goto('about:blank'); await page.goto(url + '#crittable=no-such-note'); await page.waitForTimeout(1200);
       assert(/could not be found/.test((await q('.note-banner', 'el.textContent'))[0] || ''), 'a link to a missing note says so');
     });
+    await scene('a link to a note on a slow store opens the note once the notes are in, not "could not be found"', {},
+      `window.CRITTABLE_CONFIG = { backend: { async load() { await new Promise(r => setTimeout(r, 2200)); return [{ id: 'slow1', text: 'slow store note', authorName: 'Ada Vale', authorId: 'u9', created: Date.now() - 6e4, updated: 1, route: '/sample/', resolved: false, replies: [], anchor: { k: 'css', v: '#stall-bread', dx: 10, dy: 10 } }]; },
+        async create(t) { return t; }, async update() {}, async remove() {} } };`, async ({ page, q }) => {
+      await page.goto('about:blank'); await page.goto(url + '#crittable=slow1'); await page.waitForTimeout(3600);
+      assert.strictEqual((await q('.card.thread')).length, 1, 'the linked note opened after the slow load');
+      assert(!/could not be found/.test((await q('.note-banner', 'el.textContent'))[0] || ''), 'and nobody was told it could not be found');
+    });
     await scene('tracking parameters in the address are still the same page', {}, null, async ({ page, pinOf, place }) => {
       await place('same page');
       await page.goto(url + '?utm_source=mail&fbclid=x'); await page.waitForTimeout(900);

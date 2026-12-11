@@ -7,6 +7,7 @@
 //     --headed             show the browser
 //     --list               list the cases and exit
 //     --tool <dir>         run against the tool in <dir>/crittable instead of this checkout's
+//     --video <dir>        record each case (<dir>/<case id>.webm), with the pointer drawn and each check held on screen
 //     --snaps <dir>        save a picture at every pin check (c1.png, c2.png …) and at a failure, per case, for compare.js
 // It places every note through the tool's own interface (the add key, a click or a drag on the element), then scrolls,
 // reloads, resizes, re-renders and navigates, and checks where the pin is. Each case's expected outcome is in
@@ -21,6 +22,7 @@ const argv = process.argv.slice(2), opt = n => { const i = argv.indexOf(n); retu
 const only = argv.flatMap((a, i) => argv[i - 1] === '--only' ? a.split(',') : []);
 const repeat = Math.max(1, Number(opt('--repeat')) || 1);
 const viewports = (opt('--viewports') || '1280x800').split(',').map(s => { const [width, height] = s.split('x').map(Number); return { width, height }; });
+const videoDir = opt('--video') ? path.resolve(opt('--video')) : null;
 const toolDir = opt('--tool') ? path.resolve(opt('--tool')) : null, snapDir = opt('--snaps') ? path.resolve(opt('--snaps')) : null;
 const EXPECT = JSON.parse(fs.readFileSync(path.join(__dirname, 'expectations.json'), 'utf8'));
 const chosen = CASES.filter(c => !only.length || only.some(o => c.id.includes(o)));
@@ -149,6 +151,7 @@ const harness = (page, base) => {
     }, [b, s, label]).catch(() => {});
     fs.mkdirSync(t.snapDir, { recursive: true });
     await page.screenshot({ path: path.join(t.snapDir, (t.checks ? 'c' + t.checks : 'x') + (label.startsWith('FAILED') ? '-fail' : '') + '.png') }).catch(() => {});
+    if (videoDir) await t.wait(900);   // held on screen, so the recording shows each check
     await page.evaluate(() => { const o = document.getElementById('__gmark'); if (o) o.remove(); }).catch(() => {});
   };
   const settle = async (fn) => { const until = Date.now() + SETTLE; for (;;) { try { return await fn(); } catch (e) { if (!(e instanceof Miss) || Date.now() > until) throw e; await sleep(150); } } };
@@ -209,8 +212,14 @@ const harness = (page, base) => {
     for (const vp of sizes) {
       const runs = [];
       for (let i = 0; i < repeat; i++) {
-        const ctx = await browser.newContext(Object.assign({ viewport: vp }, c.context || {}));
+        const ctx = await browser.newContext(Object.assign({ viewport: vp }, videoDir ? { recordVideo: { dir: path.join(videoDir, '.raw'), size: vp } } : {}, c.context || {}));
         await ctx.addInitScript(() => { window.GAUNTLET_HEADLESS = true; });
+        /* a headless pointer is invisible: draw one for the recording, outside <body>, never hit */
+        if (videoDir) await ctx.addInitScript(() => addEventListener('mousemove', e => {
+          let d = document.getElementById('__gcursor');
+          if (!d) { d = document.createElement('gauntlet-cursor'); d.id = '__gcursor'; d.style.cssText = 'position:fixed;z-index:2147483647;pointer-events:none;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:rgba(23,22,31,.55);border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.4)'; document.documentElement.appendChild(d); }
+          d.style.left = e.clientX + 'px'; d.style.top = e.clientY + 'px';
+        }, true));
         const page = await ctx.newPage(), errs = [];
         page.on('pageerror', e => errs.push(String(e)));
         const t = harness(page, baseOf(c.server || 'fallback')); t.notes = [];
@@ -226,7 +235,10 @@ const harness = (page, base) => {
           /* a picture of the page as the case failed, for whoever reads the report */
           const shot = path.join(__dirname, 'results', 'shots', c.id.replace(/\//g, '__') + '.png');
           fs.mkdirSync(path.dirname(shot), { recursive: true }); await page.screenshot({ path: shot }).catch(() => {});
-        } finally { await ctx.close(); }
+        } finally {
+          const vid = videoDir && page.video(); await ctx.close();
+          if (vid) { const to = path.join(videoDir, c.id.replace(/\//g, '__') + '.webm'); await vid.saveAs(to).catch(() => {}); await vid.delete().catch(() => {}); }
+        }
       }
       const passes = runs.filter(r => r.ok).length, got = passes === runs.length ? 'pass' : passes === 0 ? 'fail' : 'flaky';
       const exp = (EXPECT[c.id] || {}).expect || 'pass';

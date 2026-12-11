@@ -444,6 +444,51 @@ add('iframe/frame-own-tool', 'a frame that loads the tool itself: a note placed 
   const g2 = await where(); t.check(g2 !== null && Math.abs(g2 - g1) <= 2, 'the pin did not follow the frame\'s scroll (' + g1 + ' then ' + g2 + ')');
 });
 
+/* ---------- motion ---------- */
+/* samples the pin against its element every frame for `ms`, measured from where the pin sat on it at the start, so the
+   check is how closely the pin rides, not where on the element it is. A frame or two of catching up shows as drift. */
+const track = async (t, note, ms, during) => {
+  const run = t.page.evaluate(([n, g, ms]) => new Promise(done => {
+    const host = document.querySelector('pin-note-board'), el = document.querySelector('[data-g="' + g + '"]');
+    const pinEl = () => [...host.shadowRoot.querySelectorAll('.pin:not(.draft)')].find(e => new RegExp('^Note ' + n + ' by').test(e.getAttribute('aria-label') || ''));
+    let base = null, worst = 0, frames = 0, hidden = 0, moved = 0, last = null; const end = performance.now() + ms;
+    (function f() {
+      const p = pinEl(), a = el.getBoundingClientRect();
+      if (!p || getComputedStyle(p).visibility !== 'visible') hidden++;
+      else { const b = p.getBoundingClientRect(), d = [b.left - a.left, b.top - a.top];
+        if (!base) base = d; worst = Math.max(worst, Math.hypot(d[0] - base[0], d[1] - base[1])); }
+      if (last) moved = Math.max(moved, Math.hypot(a.left - last[0], a.top - last[1])); if (!last) last = [a.left, a.top];
+      frames++; if (performance.now() < end) requestAnimationFrame(f); else done({ worst: Math.round(worst * 10) / 10, frames, hidden, moved: Math.round(moved) });
+    })();
+  }), [note.n, note.g, ms]);
+  if (during) { await t.wait(60); await during(); }
+  return run;
+};
+const rides = (t, r, what) => { if (process.env.MOTIONDBG) console.log('   ', what, JSON.stringify(r));
+  t.check(r.moved > 40, what + ': the element did not move (' + r.moved + 'px), so this checked nothing');
+  t.check(r.hidden <= 2, what + ': the pin was hidden for ' + r.hidden + ' of ' + r.frames + ' frames');
+  t.check(r.worst <= 2, what + ': the pin drifted up to ' + r.worst + 'px from its element while it moved');
+};
+add('motion/css-animation', 'a note on an element moved by a CSS animation rides with it, frame by frame', async t => {
+  await t.go(F + 'motion/'); await t.click('pause'); await t.wait(200);
+  const n = await t.place('css-anim'); await t.click('pause');
+  rides(t, await track(t, n, 1500), 'drifting');
+});
+add('motion/script-moved', 'a note on an element moved by script every frame rides with it', async t => {
+  await t.go(F + 'motion/'); await t.click('pause'); await t.wait(200);
+  const n = await t.place('js-anim'); await t.click('pause');
+  rides(t, await track(t, n, 1500), 'bobbing');
+});
+add('motion/transition', 'a note on a card that slides on a CSS transition follows it through the slide', async t => {
+  await t.go(F + 'motion/'); await t.click('pause'); const n = await t.place('slide');
+  rides(t, await track(t, n, 1100, () => t.click('toggle-slide')), 'sliding');
+});
+add('motion/drawer', 'a note in a drawer that slides in from the edge comes in with the drawer', async t => {
+  await t.go(F + 'motion/'); await t.click('pause'); await t.click('toggle-drawer'); await t.wait(900);
+  const n = await t.place('drawer-copy'); await t.click('toggle-drawer'); await t.wait(900);
+  rides(t, await track(t, n, 900, () => t.click('toggle-drawer')), 'drawer opening');
+});
+
 /* ---------- visuals ---------- */
 add('visuals/svg-bar', 'a note on one bar of an SVG chart stays on the bar when the chart resizes', async t => {
   await t.go(F + 'visuals/'); const n = await t.place('svg-bar', { fx: 0.5, fy: 0.9 });

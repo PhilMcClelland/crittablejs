@@ -229,6 +229,19 @@
       ]
     },
     {
+      "id": "motion",
+      "group": "panels",
+      "title": "Moving elements",
+      "path": "/tests/gauntlet/fixtures/motion/",
+      "why": "Elements that move while the reader looks: a CSS animation, a script that moves an element every frame, a card on a transition, a drawer sliding in. A pin should ride with its element frame by frame, not catch up after it stops.",
+      "steps": [
+        "Press 'Pause motion', leave a note on the drifting card, press it again: the pin rides with the card, without lag or jitter.",
+        "Do the same on the bobbing card (moved by script).",
+        "Leave a note on 'Slides on a transition', then press 'Slide the card': the pin slides with it.",
+        "Open the drawer, leave a note on its text, close and reopen it: the pin comes in with the drawer."
+      ]
+    },
+    {
       "id": "responsive",
       "group": "panels",
       "title": "Responsive reflow",

@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/tests/gauntlet/fixtures/fixture.css"><title>Moving elements</title>
+<script src="/tests/gauntlet/kit.js" data-group="motion"></script>
+<style>
+  .lane{position:relative;height:90px;margin:14px 0;background:#f1f1ee;border-radius:10px;overflow:hidden}
+  .mover{position:absolute;top:18px;left:0;width:180px;padding:14px;background:#fff;border:1px solid #ddd;border-radius:8px}
+  @keyframes drift{from{transform:translateX(0)}to{transform:translateX(520px)}}
+  .css-anim{animation:drift 3s ease-in-out infinite alternate}
+  .paused .css-anim{animation-play-state:paused}
+  .slide{transition:transform .8s ease}
+  .slide.away{transform:translateX(420px)}
+  .drawer{position:fixed;top:60px;right:0;width:300px;bottom:0;background:#fff;border-left:1px solid #ddd;padding:16px;transform:translateX(100%);transition:transform .6s cubic-bezier(.2,.8,.2,1)}
+  .drawer.open{transform:none}
+</style></head>
+<body>
+<header class="top"><b>Moving elements</b>
+  <button data-g="toggle-slide" onclick="document.querySelector('.slide').classList.toggle('away')">Slide the card</button>
+  <button data-g="toggle-drawer" onclick="document.querySelector('.drawer').classList.toggle('open')">Drawer</button>
+  <button data-g="pause" onclick="document.body.classList.toggle('paused');window.__motion.paused=!window.__motion.paused">Pause motion</button>
+</header>
+<main>
+<h1>Elements that move while you look</h1>
+<p>A note on a moving element should ride with it, frame by frame, not catch up afterwards.</p>
+<div class="lane"><div class="mover css-anim" data-g="css-anim">Drifting (CSS animation)</div></div>
+<div class="lane"><div class="mover js-anim" data-g="js-anim">Bobbing (moved by script)</div></div>
+<div class="lane"><div class="mover slide" data-g="slide">Slides on a transition</div></div>
+</main>
+<aside class="drawer"><h2>Details</h2><p class="drawer-copy" data-g="drawer-copy">This drawer slides in from the right edge.</p></aside>
+<script>
+  window.__motion = { paused: false, t: 0 };
+  const js = document.querySelector('.js-anim');
+  (function step(now) { if (!window.__motion.paused) window.__motion.t = now; const t = window.__motion.t / 1000;
+    js.style.left = (260 + Math.sin(t * 1.7) * 240) + 'px'; js.style.top = (18 + Math.sin(t * 3.1) * 10) + 'px'; requestAnimationFrame(step); })(0);
+</script>
+<script src="/crittable/crittable.js"></script>
+</body></html>

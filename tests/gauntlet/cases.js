@@ -303,7 +303,7 @@ add('reorder/duplicate-buttons', 'identical "Delete" buttons: a pin on one row\'
 });
 add('reorder/removed', 'when its row is removed, the pin is not shown on the row that took its place', async t => {
   await t.go(F + 'reorder/'); const n = await t.place('task:Water the plants');
-  await t.click('remove-first'); await t.wait(500); await t.off(n, 'row removed');
+  await t.click('remove-first'); await t.wait(500); await t.off(n, 'row removed'); await t.wait(2500);   // six looks, 400ms apart, before a note counts as lost
   const r = await t.row(n); t.check(r && /lost/.test(r.cls), 'its row should say it cannot be located');
 });
 

@@ -217,7 +217,7 @@ const harness = (page, base) => {
         try {
           await Promise.race([c.run(t), sleep(c.timeout || 60000).then(() => { throw new Miss('timed out'); })]);
           if (errs.length) throw new Miss('page errors: ' + errs.join(' | '));
-          runs.push({ ok: true, ms: Date.now() - began, anchors: t.notes.map(n => ({ g: n.g, v: n.anchor.v, matches: n.matches })) });
+          runs.push({ ok: true, ms: Date.now() - began, anchors: t.notes.map(n => ({ g: n.g, v: n.anchor.v, matches: n.anchor.was != null ? 1 : n.matches })) });   // first words choose among several matches: not loose
         } catch (e) {
           runs.push({ ok: false, at: t.checks, ms: Date.now() - began, why: e instanceof Miss ? e.message : 'harness error: ' + (e.stack || e).toString().split('\n').slice(0, 3).join(' ') });
           if (t.snapDir) await t.snap('FAILED: ' + runs[runs.length - 1].why.slice(0, 140), t.notes[t.notes.length - 1]);

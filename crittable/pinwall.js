@@ -100,6 +100,7 @@
     if (a.sy != null) { const n = Number(a.sy); if (Number.isFinite(n) && n >= 0 && n <= 1) a.sy = n; else delete a.sy; }
     if (a.tag == null) delete a.tag;
     if (!words(a.was, 80)) delete a.was;
+    if (!(a.ctx && typeof a.ctx === 'object' && Number.isInteger(a.ctx.up) && a.ctx.up >= 1 && a.ctx.up <= 8 && words(a.ctx.was, 80))) delete a.ctx; else a.ctx = { up: a.ctx.up, was: a.ctx.was };
     if (Array.isArray(a.alt)) a.alt = a.alt.filter(way).slice(0, 8).map(s => (s.tag == null ? { k: s.k, v: s.v } : { k: s.k, v: s.v, tag: s.tag })); else delete a.alt;
     const s = a.sel;
     if (s && typeof s === 'object' && !Array.isArray(s) && words(s.text, 5000) && whole(s.from) && whole(s.to) && s.to >= s.from) {
@@ -195,6 +196,9 @@
   /* ---------- anchors ---------- */
   const FLAKY = /(^|[-_])(hover|active|open|opened|focus|focused|selected|show|shown|visible|hidden|is-|has-)|\d{3,}|^css-|^sc-|^_|[a-z]_[A-Za-z0-9]{5,}$/i;
   const calmClasses = elm => [...elm.classList].filter(c => !FLAKY.test(c));
+  /* An id a library generated (React's useId, Headless UI, Radix, React Aria, MUI, a uuid, a long counter) is not the page's
+     name for the element: it moves to another element as soon as something mounts above, so it is never an anchor. */
+  const MADE_ID = /^[:«].*[:»]$|^(headlessui|radix|react-aria|mui|downshift|rc|aria|uid|id|ember|vue|svelte|ng|r)[-_:].*\d|[0-9a-f]{8}-[0-9a-f]{4}-|\d{4,}/i;
   const cssEsc = s => (typeof CSS !== 'undefined' && CSS.escape) ? CSS.escape(s) : String(s).replace(/\W/g, c => '\\' + c);
   const solo = css => {
     let n = 0;
@@ -219,7 +223,7 @@
     const rungs = [];
     const tag = elm.tagName.toUpperCase();
     if ([document.body, document.documentElement].includes(elm)) return [{ score: 1, v: 'body', k: 'css' }];
-    if (elm.id && solo('#' + cssEsc(elm.id))) rungs.push({ k: 'css', v: '#' + cssEsc(elm.id), score: 10 });
+    if (elm.id && !MADE_ID.test(elm.id) && solo('#' + cssEsc(elm.id))) rungs.push({ k: 'css', v: '#' + cssEsc(elm.id), score: 10 });
     for (const c of calmClasses(elm)) {
       const css = '.' + cssEsc(c);
       if (solo(css)) { rungs.push({ k: 'css', v: css, score: 7 }); break; }
@@ -256,17 +260,38 @@
      a row that says the pin cannot be located beats a pin on the wrong thing. */
   const POSITIONAL = /:nth-of-type\(/;
   const firstWords = elm => String(elm.textContent || '').slice(0, 400).split(/\s+/).filter(Boolean).join(' ').slice(0, 60);
+  /* A description can match several elements: rows of a list that share their classes, say. Then the place also keeps
+     the first words of the element it was put on (was) and, when those are shared too, of the nearest ancestor that tells
+     them apart (ctx: how many levels up, and its words). Those choose among the matches, and only then: an element
+     that is the only match keeps its pin while its words change (a clock), unless it was found by its position among
+     siblings, which matches a neighbour once the element itself is gone. Matching nothing beats matching the wrong one. */
+  const upFrom = (elm, n) => { let p = elm; for (let i = 0; i < n && p; i++) p = p.parentElement; return p; };
+  const fits = (a, e) => (typeof a.was !== 'string' || firstWords(e) === a.was) && (!a.ctx || (p => !!p && firstWords(p) === a.ctx.was)(upFrom(e, a.ctx.up)));
   const seek = a => {
     let hit = seekOne(a);
-    if (hit && typeof a.was === 'string' && POSITIONAL.test(a.v) && firstWords(hit) !== a.was) hit = null;
-    return hit || (a.alt || []).filter(s => !POSITIONAL.test(s.v)).reduce((found, spare) => found || seekOne(spare), null);
+    return hit || (a.alt || []).filter(s => !POSITIONAL.test(s.v)).reduce((found, spare) => found || seekOne(Object.assign({}, spare, { was: a.was, ctx: a.ctx })), null);
+  };
+  const matchesOf = a => {
+    if (a.k === 'text') return withText(a.tag, a.v);
+    try { return [...document.querySelectorAll(a.v)]; } catch (_) { return []; }
   };
   const seekOne = a => {
-    let hit = null;
-    if (a.k === 'text') hit = withText(a.tag, a.v)[0] || null;
-    else { try { hit = document.querySelector(a.v); } catch (_) { hit = null; } }
-    if (hit && hit.textContent.trim().length < 40 && FILLER.test(hit.textContent.trim())) return null;
-    return hit;
+    let all = matchesOf(a).filter(n => !(n.textContent.trim().length < 40 && FILLER.test(n.textContent.trim())));
+    if (all.length > 1 || POSITIONAL.test(a.v)) all = all.filter(e => fits(a, e));
+    else if (all.length === 1 && a.ctx && !fits(a, all[0])) all = [];   // put on one of several alike: the one left must still be it
+    return all[0] || null;
+  };
+  /* what tells elm apart from the other matches of its description, if anything is needed */
+  const tellApart = (elm, a) => {
+    const all = matchesOf(a);
+    if (all.length < 2 && !POSITIONAL.test(a.v)) return;
+    a.was = firstWords(elm);
+    const twins = all.filter(e => e !== elm && firstWords(e) === a.was);
+    for (let up = 1; twins.length && up <= 8; up++) {
+      const mine = upFrom(elm, up); if (!mine || mine === document.body) break;
+      const w = firstWords(mine);
+      if (w && !twins.some(e => { const p = upFrom(e, up); return p && firstWords(p) === w; })) { a.ctx = { up, was: w }; break; }
+    }
   };
   const spanOf = (host, from, to) => {
     const walker = document.createTreeWalker(host, NodeFilter.SHOW_TEXT);
@@ -314,7 +339,7 @@
        changes what such a layer shows as it scrolls, where the page was scrolled is part of the place: kept as a share of
        the page's scroll range, which survives a window of another size better than pixels do */
     { const range = scrollRange(); if (range > 0 && inFixed(elm)) a.sy = Math.round(scrollY / range * 1e4) / 1e4; }
-    if (POSITIONAL.test(a.v)) a.was = firstWords(elm);
+    tellApart(elm, a);
     const sure = rest.filter(r => !POSITIONAL.test(r.v));
     if (sure.length) a.alt = sure.slice(0, SPARES).map(r => r.tag ? { k: r.k, v: r.v, tag: r.tag } : { k: r.k, v: r.v });
     const picked = grabSelection(elm);

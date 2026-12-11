@@ -36,41 +36,9 @@
     "expect": "gap",
     "why": "Navigation API routes (navigate + intercept) call no pushState and fire no popstate or hashchange; the tool keeps the old route."
   },
-  "nested/carousel": {
-    "expect": "gap",
-    "why": "Slides share their classes; the anchor is an ambiguous path (div.carousel > div.slide > p.slide-copy) that resolves to slide 1, which is scrolled out, so the new pin vanishes at once (confirmed from the stored anchor)."
-  },
-  "reorder/insert-above": {
-    "expect": "gap",
-    "why": "BUG: rows share classes and have no ids; the anchor is an ambiguous path (div.card.task > p) that matches every row, and after a redraw the pin sits on the first row (confirmed from the stored anchor)."
-  },
-  "reorder/sort": {
-    "expect": "gap",
-    "why": "BUG: same ambiguous path as reorder/insert-above; after the sort the pin is on the first row."
-  },
-  "reorder/duplicate-buttons": {
-    "expect": "gap",
-    "why": "BUG: same ambiguous path; after an insert the pin is on the first row's Delete button."
-  },
-  "reorder/removed": {
-    "expect": "gap",
-    "why": "BUG: same ambiguous path; when its row is removed the pin moves to the row that is now first, instead of being listed as lost (confirmed from the stored anchor)."
-  },
-  "virtual/scroll-away-back": {
-    "expect": "gap",
-    "why": "Recycled rows share a class; the anchor is a positional path whose first match is another customer, the 'was' guard rejects it, and the note is lost as soon as it is made (confirmed from the stored anchor)."
-  },
-  "virtual/reused-rows": {
-    "expect": "gap",
-    "why": "As virtual/scroll-away-back."
-  },
   "virtual/jump-unmounted": {
     "expect": "gap",
     "why": "As virtual/scroll-away-back; also, crittable:reveal is fired only on an element that was found, so a list cannot be asked to render an unmounted row."
-  },
-  "late/infinite-scroll": {
-    "expect": "gap",
-    "why": "Feed posts share classes; the positional anchor's first match is post 1, the 'was' guard rejects it, and the note is lost as soon as it is made (confirmed from the stored anchor)."
   },
   "tabs/details": {
     "expect": "gap",
@@ -99,10 +67,6 @@
   "iframe/inside-frame": {
     "expect": "gap",
     "why": "Clicks inside a same-origin iframe go to the frame's document; the tool in the parent page never sees them, so no note is made."
-  },
-  "rerender/generated-ids": {
-    "expect": "gap",
-    "why": "BUG: after the generated ids shift by one, the pin is on Hobby's button instead of Pro's (seen). Likely cause, from the code: an id that is unique scores highest, and ids like headlessui-menu-button-N are not treated as unstable."
   },
   "shadow/inside-component": {
     "expect": "gap",

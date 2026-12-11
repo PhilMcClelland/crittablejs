@@ -11,9 +11,5 @@
   "iframe/inside-frame": {
     "expect": "gap",
     "why": "By design, for now: the tool marks its own document. A click inside a frame lands on the frame's document, which the outer tool cannot see. Load the tool in the framed page as well (the iframe/frame-own-tool case shows that this works)."
-  },
-  "spa-plain/jump-no-fallback": {
-    "expect": "gap",
-    "why": "By design: a router that does not answer crittable:navigate gets a full page load of the note's route, and a host with no SPA fallback answers that with 404. Answering crittable:navigate is the fix on the page's side."
   }
 }

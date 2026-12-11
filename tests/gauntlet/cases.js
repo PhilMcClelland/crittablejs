@@ -72,6 +72,14 @@ add('spa-plain/jump-no-fallback', 'a router that does not answer crittable:navig
   await t.opened(n);
 }, { server: 'nofallback' });
 
+add('mpa/pushstate-filter', 'a page that uses pushState only for a filter does not route on popstate: going to a note there falls back to loading it', async t => {
+  await t.go(F + 'mpa/about.html'); await t.page.evaluate(() => history.pushState(null, '', '?view=compact')); await t.wait(500);
+  const n = await t.place('mission');
+  await t.page.evaluate(() => history.pushState(null, '', location.pathname)); await t.wait(600);
+  await t.openFromList(n); await t.wait(1500);
+  t.check(/view=compact/.test(t.url()), 'the address did not go to the note\'s route: ' + t.url());
+  await t.opened(n);
+});
 add('spa-hash/route-switch', 'hash routes (#/accounts/9): a note shows only on its route', async t => {
   await t.go(F + 'spa-hash/#/accounts/9'); const n = await t.place('balance');
   await t.page.click('header a[href="#/accounts"]'); await t.wait(600); await t.off(n, 'on #/accounts');

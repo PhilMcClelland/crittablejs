@@ -2244,8 +2244,9 @@ aside.fail .listing{display:none}
   let noteCopied = null;
   const copyNoteLink = async th => {
     try { await navigator.clipboard.writeText(noteLink(th)); }
-    catch (_) { fail(th.id, 'The link could not be copied.'); drawThread(); return; }
-    noteCopied = th.id; announce('Link copied'); drawThread();
+    /* a failure closes the menu, so the card's error line is not under it: the words of the item are no feedback here */
+    catch (_) { cardMenu = false; fail(th.id, 'The link could not be copied.'); drawThread(); return; }
+    cardErr = ''; noteCopied = th.id; announce('Link copied'); drawThread();
     setTimeout(() => { if (noteCopied === th.id) { noteCopied = null; if (W.openId === th.id) drawThread(); } }, TIME.copied);
   };
   /* a note link in the address: taken out at once (it is not part of the page), and its note opened once notes are in */
@@ -2254,10 +2255,13 @@ aside.fail .listing{display:none}
     try { history.replaceState(history.state, '', location.pathname + location.search + unlinked(location.hash)); } catch (_) { /* not allowed here */ }
     return m[2];
   };
+  let linkWaits = null;
   const openLinked = id => {
+    linkWaits = null;
     if (lookup(id)) jumpTo(id);
-    /* notes that could not be loaded already say so; "deleted" would be a guess, and wrong */
-    else if (!W.loadFailed) warn('The note in this link could not be found. It may have been deleted.');
+    /* notes that could not be loaded already say so, and "deleted" would be a guess: the link waits for them instead */
+    else if (W.loadFailed) linkWaits = id;
+    else warn('The note in this link could not be found. It may have been deleted.');
   };
   const copyLink = async (btn, rest) => {
     const link = linkOf();
@@ -2564,7 +2568,20 @@ aside.fail .listing{display:none}
          address changes. Unanswered, the address is loaded (for a hash route that is no reload either). */
       const ev = new CustomEvent('crittable:navigate', { cancelable: true, detail: { id, route: th.route, url } });
       try { document.dispatchEvent(ev); } catch (_) { /* a listener that throws has still been asked */ }
-      if (!ev.defaultPrevented) location.assign(url);
+      if (ev.defaultPrevented) return;
+      /* Unanswered, a route this document has already been on without loading (it got there by its own pushState, or
+         left it that way) is gone back to the way the page itself moves: the address is pushed and popstate fired, which
+         is what routers listen to for Back. That needs no fallback from the host for deep addresses. If nothing on the
+         page changes in answer, the page does not route that way, and the address is loaded as before. */
+      if (softRoutes.has(routeKey(th.route)) && !/#[\/!]./.test(url)) {
+        let answered = false;
+        const watch = new MutationObserver(muts => { if (muts.some(m => !ours({ composedPath: () => [m.target] }))) answered = true; });
+        watch.observe(document.body, { subtree: true, childList: true, characterData: true });
+        try { history.pushState(null, '', url); dispatchEvent(new PopStateEvent('popstate', { state: null })); } catch (_) { answered = false; }
+        setTimeout(() => { watch.disconnect(); if (!answered && location.href === url) { handoff.put({ id, sidebar: W.sideOpen }); location.reload(); } }, TIME.calm);   // before the note would open (TIME.arrive), so it never opens and then reloads
+        return;
+      }
+      location.assign(url);
       return;
     }
     let elm = resolveEl(th);
@@ -2602,6 +2619,7 @@ aside.fail .listing{display:none}
   };
 
   /* ---------- routes and page changes ---------- */
+  const softRoutes = new Set();   // routes this document has been on without loading: see the way back in jumpTo
   const routeChanged = () => {
     /* a note link put into this tab's address: taken out, and its note opened */
     const linked = booted && takeLinked();
@@ -2610,6 +2628,7 @@ aside.fail .listing{display:none}
     /* a plain #section link on a page routed by its hash leaves the hash route behind in the address, but not the page */
     if (/#[\/!]./.test(W.route) && !/#[\/!]./.test(next) && W.route.split('#')[0] === next) next = W.route;
     if (sameRoute(next, W.route)) return;
+    softRoutes.add(routeKey(W.route)); softRoutes.add(routeKey(next));   // both ends of a change made without a load
     W.route = next; W.tries = bare(); W.rounds = bare(); W.stale = bare(); W.status = bare();
     stopMove(); shutThread(false); dropDraft(); dropPeek();
     refreshPins(); scheduleList();
@@ -2678,6 +2697,7 @@ aside.fail .listing{display:none}
     let list;
     try { list = readable(await depot.load()); } catch (_) { syncing = false; if (++misses >= 2) setStore(false); rerun(); return; }   // a missed beat is not an error; two in a row is the store being down
     syncing = false; misses = 0; setStore(true); W.loadFailed = false;
+    if (linkWaits) setTimeout(() => { if (linkWaits) openLinked(linkWaits); }, TIME.arrive);
     const have = new Map(W.threads.map(th => [th.id, th])), open = W.openId ? lookup(W.openId) : null, before = open ? shape(open) : '';
     const next = [];
     for (const row of (list || []).filter(th => th && th.text && th.text.trim() && th.anchor)) {

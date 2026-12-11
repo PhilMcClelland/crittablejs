@@ -1,81 +1,313 @@
 {
   "about": "The fixtures of the anchoring gauntlet. Each one is a host page shaped like a kind of site Crittable.js gets dropped onto, and exists to exercise one part of how the tool finds a note's place (whereAmI, ladderOf/seek, jumpTo, inFixed/scrollRange, the history patch). 'steps' is the manual walk-through; run.js automates the same checks (cases.js).",
   "groups": [
-    { "id": "routing", "title": "Pages and routes" },
-    { "id": "scroll", "title": "Scrolling" },
-    { "id": "panels", "title": "Panels, overlays and layout" },
-    { "id": "churn", "title": "DOM that changes under the note" },
-    { "id": "reach", "title": "Places the page's selectors cannot reach" }
+    {
+      "id": "routing",
+      "title": "Pages and routes"
+    },
+    {
+      "id": "scroll",
+      "title": "Scrolling"
+    },
+    {
+      "id": "panels",
+      "title": "Panels, overlays and layout"
+    },
+    {
+      "id": "churn",
+      "title": "DOM that changes under the note"
+    },
+    {
+      "id": "reach",
+      "title": "Places the page's selectors cannot reach"
+    }
   ],
   "fixtures": [
-    { "id": "mpa", "group": "routing", "title": "Multi-page site", "path": "/tests/gauntlet/fixtures/mpa/",
+    {
+      "id": "mpa",
+      "group": "routing",
+      "title": "Multi-page site",
+      "path": "/tests/gauntlet/fixtures/mpa/",
       "why": "Real page loads. Which addresses count as the same page: /x/ and /x/index.html, about.html and the pretty /about, ?id=7 against ?id=8, tracking parameters.",
-      "steps": ["Leave a note on the Team plan card. Click 'Home (index.html)': it should still be there.", "Go to About, leave a note on the mission line, then click 'About (pretty URL)': is it there?", "Leave a note on Item 7's price. Open Item 8: it should not show, and its row should say it lives on another page. Open 'Item 7 (utm)': is it there?", "From Home, open the About note from the list: it should load About and open the note on its pin.", "Leave a note on Home, follow a link, press Back: the pin should be on its spot."] },
-    { "id": "spa-history", "group": "routing", "title": "pushState single-page app", "path": "/tests/gauntlet/fixtures/spa-history/",
-      "why": "A History API router (React Router, Vue Router, SvelteKit). Route changes without loads; deep reloads rely on the host's fallback. Run serve.js with --no-fallback to see a host without one.",
-      "steps": ["Open Message 42, leave a note on the subject. Click Inbox: the pin goes. Click Message 42: it is back. Press Back: gone again.", "Reload on /app/item/42: the pin is there.", "Leave a note on Settings, go to Inbox, open the note from the list: it should route to Settings and open.", "Restart the server with --no-fallback and repeat the last step: does the jump land on a 404?"] },
-    { "id": "spa-hash", "group": "routing", "title": "Hash-routed app", "path": "/tests/gauntlet/fixtures/spa-hash/",
+      "steps": [
+        "Leave a note on the Team plan card. Click 'Home (index.html)': it should still be there.",
+        "Go to About, leave a note on the mission line, then click 'About (pretty URL)': is it there?",
+        "Leave a note on Item 7's price. Open Item 8: it should not show, and its row should say it lives on another page. Open 'Item 7 (utm)': is it there?",
+        "From Home, open the About note from the list: it should load About and open the note on its pin.",
+        "Leave a note on Home, follow a link, press Back: the pin should be on its spot."
+      ]
+    },
+    {
+      "id": "spa-history",
+      "group": "routing",
+      "title": "pushState single-page app",
+      "path": "/tests/gauntlet/fixtures/spa-history/",
+      "why": "A History API router (React Router, Vue Router, SvelteKit) that answers crittable:navigate by routing itself. Route changes without loads; deep reloads rely on the host's fallback. Run serve.js with --no-fallback to see a host without one.",
+      "steps": [
+        "Open Message 42, leave a note on the subject. Click Inbox: the pin goes. Click Message 42: it is back. Press Back: gone again.",
+        "Reload on /app/item/42: the pin is there.",
+        "Leave a note on Settings, go to Inbox, open the note from the list: it should route to Settings and open.",
+        "Restart the server with --no-fallback and repeat the last step: does the jump land on a 404?"
+      ]
+    },
+    {
+      "id": "spa-plain",
+      "group": "routing",
+      "title": "pushState app that ignores crittable:navigate",
+      "path": "/tests/gauntlet/fixtures/spa-plain/",
+      "why": "The same app, without the crittable:navigate listener: a jump to another route is a full page load, which a host with no SPA fallback answers with 404.",
+      "steps": [
+        "Restart the server with --no-fallback. Open Settings, leave a note, go to Inbox, open the note from the list: the page loads /app/settings, which the host cannot serve."
+      ]
+    },
+    {
+      "id": "spa-hash",
+      "group": "routing",
+      "title": "Hash-routed app",
+      "path": "/tests/gauntlet/fixtures/spa-hash/",
       "why": "#/route and #!/route count as pages; a plain #section link must not. A jump to another hash route is a fragment navigation: the page does not reload.",
-      "steps": ["On Account 9, leave a note on the balance. Click Accounts: gone. Click Account 9: back.", "On Reports (#!), leave a note and reload: still there.", "On Accounts, leave a note on the fine-print footer, then click 'Jump to fine print (plain #)': the note should still show.", "From Accounts, open the Account 9 note from the list: does it route there AND open the note?"] },
-    { "id": "spa-query", "group": "routing", "title": "Query-string router", "path": "/tests/gauntlet/fixtures/spa-query/",
+      "steps": [
+        "On Account 9, leave a note on the balance. Click Accounts: gone. Click Account 9: back.",
+        "On Reports (#!), leave a note and reload: still there.",
+        "On Accounts, leave a note on the fine-print footer, then click 'Jump to fine print (plain #)': the note should still show.",
+        "From Accounts, open the Account 9 note from the list: does it route there AND open the note?"
+      ]
+    },
+    {
+      "id": "spa-query",
+      "group": "routing",
+      "title": "Query-string router",
+      "path": "/tests/gauntlet/fixtures/spa-query/",
       "why": "State in the query (?view=detail&id=3) via pushState. The same parameters in another order, or with utm_/fbclid added, are the same page to a person.",
-      "steps": ["On Detail 3, leave a note on the description. Click List: gone. Click Detail 3: back.", "Click 'Detail 3 (params reordered)': is the note there?", "Click 'Detail 3 (tracking params)': is it there?", "From the list, open the Detail 3 note: it should route and open."] },
-    { "id": "early-router", "group": "routing", "title": "Router that keeps its own pushState", "path": "/tests/gauntlet/fixtures/early-router/",
+      "steps": [
+        "On Detail 3, leave a note on the description. Click List: gone. Click Detail 3: back.",
+        "Click 'Detail 3 (params reordered)': is the note there?",
+        "Click 'Detail 3 (tracking params)': is it there?",
+        "From the list, open the Detail 3 note: it should route and open."
+      ]
+    },
+    {
+      "id": "early-router",
+      "group": "routing",
+      "title": "Router that keeps its own pushState",
+      "path": "/tests/gauntlet/fixtures/early-router/",
       "why": "The router calls History.prototype.pushState directly (as bundles that captured it before an async script loaded do), so the tool's patch never hears the route change.",
-      "steps": ["Leave a note on the To do item. Click Done: the note's pin should go.", "Leave a note on the Done item and open the list: is it filed under ?tab=done, or under ?tab=todo?"] },
-    { "id": "navigation-api", "group": "routing", "title": "Navigation API router", "path": "/tests/gauntlet/fixtures/navigation-api/",
+      "steps": [
+        "Leave a note on the To do item. Click Done: the note's pin should go.",
+        "Leave a note on the Done item and open the list: is it filed under ?tab=done, or under ?tab=todo?"
+      ]
+    },
+    {
+      "id": "navigation-api",
+      "group": "routing",
+      "title": "Navigation API router",
+      "path": "/tests/gauntlet/fixtures/navigation-api/",
       "why": "navigation.addEventListener('navigate') + intercept(): the address changes with no pushState and no popstate. Chrome and Edge only.",
-      "steps": ["In Room A, leave a note on the whiteboard line. Click Room B: Room A's pin should go.", "Leave a note in Room B: which room does the list file it under?"] },
-    { "id": "base-href", "group": "routing", "title": "<base href> on a sub-path", "path": "/tests/gauntlet/fixtures/base-href/",
+      "steps": [
+        "In Room A, leave a note on the whiteboard line. Click Room B: Room A's pin should go.",
+        "Leave a note in Room B: which room does the list file it under?"
+      ]
+    },
+    {
+      "id": "base-href",
+      "group": "routing",
+      "title": "<base href> on a sub-path",
+      "path": "/tests/gauntlet/fixtures/base-href/",
       "why": "Every relative URL resolves against <base>, not the page. A note's page must be resolved against the real address.",
-      "steps": ["Go to the sub page, leave a note. Go home. Open the note from the list: it should land on sub/page.html and open."] },
-    { "id": "long-doc", "group": "scroll", "title": "Long document (baseline)", "path": "/tests/gauntlet/fixtures/long-doc/",
+      "steps": [
+        "Go to the sub page, leave a note. Go home. Open the note from the list: it should land on sub/page.html and open."
+      ]
+    },
+    {
+      "id": "long-doc",
+      "group": "scroll",
+      "title": "Long document (baseline)",
+      "path": "/tests/gauntlet/fixtures/long-doc/",
       "why": "Only the window scrolls. The baseline every other fixture is measured against.",
-      "steps": ["Leave notes on the intro and the pull quote. Scroll slowly top to bottom: each pin stays exactly on its words.", "Reload half way down: the pin is on its spot.", "Leave a note on the closing paragraph, scroll to the top, open it from the list: the page scrolls to it and opens it.", "Select a few words of the 'Select a few words' sentence and leave a note on them; reload: the row quotes the words."] },
-    { "id": "app-shell", "group": "scroll", "title": "App shell: only <main> scrolls", "path": "/tests/gauntlet/fixtures/app-shell/",
+      "steps": [
+        "Leave notes on the intro and the pull quote. Scroll slowly top to bottom: each pin stays exactly on its words.",
+        "Reload half way down: the pin is on its spot.",
+        "Leave a note on the closing paragraph, scroll to the top, open it from the list: the page scrolls to it and opens it.",
+        "Select a few words of the 'Select a few words' sentence and leave a note on them; reload: the row quotes the words."
+      ]
+    },
+    {
+      "id": "app-shell",
+      "group": "scroll",
+      "title": "App shell: only <main> scrolls",
+      "path": "/tests/gauntlet/fixtures/app-shell/",
       "why": "html and body are overflow:hidden; a grid header and sidebar stay put and an inner pane scrolls (most dashboards and admin tools).",
-      "steps": ["Leave notes on the 99.95% metric and on Incident 2207 far down. Scroll the pane: pins follow.", "Scroll the metric up under the header: its pin must not float over the header.", "Scroll the pane to the top, open the incident note from the list: the pane scrolls to it."] },
-    { "id": "nested", "group": "scroll", "title": "Carousel and sticky table", "path": "/tests/gauntlet/fixtures/nested/",
+      "steps": [
+        "Leave notes on the 99.95% metric and on Incident 2207 far down. Scroll the pane: pins follow.",
+        "Scroll the metric up under the header: its pin must not float over the header.",
+        "Scroll the pane to the top, open the incident note from the list: the pane scrolls to it."
+      ]
+    },
+    {
+      "id": "nested",
+      "group": "scroll",
+      "title": "Carousel and sticky table",
+      "path": "/tests/gauntlet/fixtures/nested/",
       "why": "Scrollers inside scrollers: a horizontal snap carousel, and a table that scrolls both ways with a sticky header row and first column.",
-      "steps": ["Scroll the carousel to slide 7, leave a note on its caption. Scroll the carousel back: the pin hides. Forward again: it returns.", "Leave a note on the 'units' cell (Region 30, Week 12). Scroll the table so it passes under the sticky header and first column: the pin hides under them.", "Scroll the table back to the corner and open the cell note from the list: it scrolls both ways to it."] },
-    { "id": "sticky-fixed", "group": "scroll", "title": "Sticky header, fixed rail, scroll-driven stage", "path": "/tests/gauntlet/fixtures/sticky-fixed/",
+      "steps": [
+        "Scroll the carousel to slide 7, leave a note on its caption. Scroll the carousel back: the pin hides. Forward again: it returns.",
+        "Leave a note on the 'units' cell (Region 30, Week 12). Scroll the table so it passes under the sticky header and first column: the pin hides under them.",
+        "Scroll the table back to the corner and open the cell note from the list: it scrolls both ways to it."
+      ]
+    },
+    {
+      "id": "sticky-fixed",
+      "group": "scroll",
+      "title": "Sticky header, fixed rail, scroll-driven stage",
+      "path": "/tests/gauntlet/fixtures/sticky-fixed/",
       "why": "position:sticky covering content, position:fixed that never moves, and a fixed stage whose scene depends on how far the page is scrolled (anchor.sy). Needs a window at least 1100px wide.",
-      "steps": ["Leave a note on the paragraph that says it will scroll under the header; scroll it up: the pin hides under the header.", "Leave a note on the fixed rail; scroll: the pin stays on the rail.", "Scroll to the end, leave a note on scene 3; scroll to the top (scene 1): the pin hides. Open it from the list: the page scrolls back to scene 3."] },
-    { "id": "tabs", "group": "panels", "title": "Tabs, <details>, until-found", "path": "/tests/gauntlet/fixtures/tabs/",
+      "steps": [
+        "Leave a note on the paragraph that says it will scroll under the header; scroll it up: the pin hides under the header.",
+        "Leave a note on the fixed rail; scroll: the pin stays on the rail.",
+        "Scroll to the end, leave a note on scene 3; scroll to the top (scene 1): the pin hides. Open it from the list: the page scrolls back to scene 3."
+      ]
+    },
+    {
+      "id": "tabs",
+      "group": "panels",
+      "title": "Tabs, <details>, until-found",
+      "path": "/tests/gauntlet/fixtures/tabs/",
       "why": "Content hidden with display:none (tabs), a closed <details>, and hidden=\"until-found\". One set of tabs answers crittable:reveal, one does not.",
-      "steps": ["Open the Billing tab, leave a note. Switch to General: the pin hides. Open the note from the list: the Billing tab comes back.", "Do the same with the Security tab (which does not listen): the note opens as a dialog; the tab stays shut.", "Open the refunds question, leave a note on the answer, close it, open the note from the list: does the question open?", "Click Show more, leave a note, hide it again as until-found (run document.getElementById('more').setAttribute('hidden','until-found') in the console), open the note from the list: the text is revealed."] },
-    { "id": "split", "group": "panels", "title": "Split panes, collapsing sidebar, drawer", "path": "/tests/gauntlet/fixtures/split/",
+      "steps": [
+        "Open the Billing tab, leave a note. Switch to General: the pin hides. Open the note from the list: the Billing tab comes back.",
+        "Do the same with the Security tab (which does not listen): the note opens as a dialog; the tab stays shut.",
+        "Open the refunds question, leave a note on the answer, close it, open the note from the list: does the question open?",
+        "Click Show more, leave a note, hide it again as until-found (run document.getElementById('more').setAttribute('hidden','until-found') in the console), open the note from the list: the text is revealed."
+      ]
+    },
+    {
+      "id": "split",
+      "group": "panels",
+      "title": "Split panes, collapsing sidebar, drawer",
+      "path": "/tests/gauntlet/fixtures/split/",
       "why": "Layout that changes without scrolling: a draggable split, a sidebar that collapses to zero width, and a drawer that slides in with a transform.",
-      "steps": ["Leave notes in the preview and the editor. Drag the grey handle: both pins follow.", "Leave a note on src/index.js; Toggle files: it hides; toggle again: it returns.", "Open the drawer, leave a note in it; Close: the pin goes with the drawer; open: it returns."] },
-    { "id": "top-layer", "group": "panels", "title": "Dialogs and popovers", "path": "/tests/gauntlet/fixtures/top-layer/",
+      "steps": [
+        "Leave notes in the preview and the editor. Drag the grey handle: both pins follow.",
+        "Leave a note on src/index.js; Toggle files: it hides; toggle again: it returns.",
+        "Open the drawer, leave a note in it; Close: the pin goes with the drawer; open: it returns."
+      ]
+    },
+    {
+      "id": "top-layer",
+      "group": "panels",
+      "title": "Dialogs and popovers",
+      "path": "/tests/gauntlet/fixtures/top-layer/",
       "why": "A div modal (z-index), a <dialog> opened with showModal() (top layer, everything else inert), and a popover (top layer, light dismiss).",
-      "steps": ["Leave a note on the text behind the overlays. Open the div modal: the pin must not sit on top of it. Close it, open the terms dialog: same.", "With the terms dialog open, scroll to clause 20 and try to leave a note on it: can you? Is the pin visible above the dialog?", "Open the popover and leave a note in it: is the pin visible? Does opening the tool close the popover?"] },
-    { "id": "transform", "group": "panels", "title": "Zoomable canvas, fixed-in-transform, CSS zoom", "path": "/tests/gauntlet/fixtures/transform/",
+      "steps": [
+        "Leave a note on the text behind the overlays. Open the div modal: the pin must not sit on top of it. Close it, open the terms dialog: same.",
+        "With the terms dialog open, scroll to clause 20 and try to leave a note on it: can you? Is the pin visible above the dialog?",
+        "Open the popover and leave a note in it: is the pin visible? Does opening the tool close the popover?"
+      ]
+    },
+    {
+      "id": "transform",
+      "group": "panels",
+      "title": "Zoomable canvas, fixed-in-transform, CSS zoom",
+      "path": "/tests/gauntlet/fixtures/transform/",
       "why": "A whiteboard canvas scaled and panned with transform; a position:fixed badge inside a transformed box (not really fixed); a card under zoom:1.5.",
-      "steps": ["Leave a note near the corner of the 'weekly digest' sticky; Zoom in and Pan: the pin stays on the same spot of the sticky.", "Leave a note on the 'Fixed? Not really.' badge, scroll to the bottom, open it from the list: the page scrolls back to it.", "Leave a note on the zoomed card and reload: still on its spot."] },
-    { "id": "responsive", "group": "panels", "title": "Responsive reflow", "path": "/tests/gauntlet/fixtures/responsive/",
+      "steps": [
+        "Leave a note near the corner of the 'weekly digest' sticky; Zoom in and Pan: the pin stays on the same spot of the sticky.",
+        "Leave a note on the 'Fixed? Not really.' badge, scroll to the bottom, open it from the list: the page scrolls back to it.",
+        "Leave a note on the zoomed card and reload: still on its spot."
+      ]
+    },
+    {
+      "id": "responsive",
+      "group": "panels",
+      "title": "Responsive reflow",
+      "path": "/tests/gauntlet/fixtures/responsive/",
       "why": "A three-column grid that stacks below 900px and moves the tip box above the recipe; a paragraph shown only on wide screens.",
-      "steps": ["At desktop width, leave notes on the tip and the method. Narrow the window below 900px: both pins follow their boxes. Widen again.", "Leave a note on 'Only shown on wide screens'; narrow the window: it hides; widen: it returns (how long does it take?)."] },
-    { "id": "rerender", "group": "churn", "title": "Re-renders, hashed classes, generated ids", "path": "/tests/gauntlet/fixtures/rerender/",
+      "steps": [
+        "At desktop width, leave notes on the tip and the method. Narrow the window below 900px: both pins follow their boxes. Widen again.",
+        "Leave a note on 'Only shown on wide screens'; narrow the window: it hides; widen: it returns (how long does it take?)."
+      ]
+    },
+    {
+      "id": "rerender",
+      "group": "churn",
+      "title": "Re-renders, hashed classes, generated ids",
+      "path": "/tests/gauntlet/fixtures/rerender/",
       "why": "The whole view is rebuilt every 2s; classes are CSS-in-JS / CSS-module hashes; ids are generated (:r3:, headlessui-menu-button-7, uuids). '#build=2' is a new deploy: every hash changes.",
-      "steps": ["Leave notes on 'Start with Pro' and the Team price. Watch for a few re-renders: they stay.", "Click 'Build 2': the page reloads with new hashes and ids. Do the pins find their elements?", "Leave a note on 'Start with Hobby' and reload: the generated id is different; is the pin there?"] },
-    { "id": "reorder", "group": "churn", "title": "Lists that reorder", "path": "/tests/gauntlet/fixtures/reorder/",
+      "steps": [
+        "Leave notes on 'Start with Pro' and the Team price. Watch for a few re-renders: they stay.",
+        "Click 'Build 2': the page reloads with new hashes and ids. Do the pins find their elements?",
+        "Leave a note on 'Start with Hobby' and reload: the generated id is different; is the pin there?"
+      ]
+    },
+    {
+      "id": "reorder",
+      "group": "churn",
+      "title": "Lists that reorder",
+      "path": "/tests/gauntlet/fixtures/reorder/",
       "why": "Rows with no ids or distinctive classes, and identical 'Delete' buttons, re-drawn on every change. A pin must stay on its row or say it is lost, and never sit on a neighbour.",
-      "steps": ["Leave a note on 'Book the dentist'. Add a task at the top twice: is the pin still on 'Book the dentist'?", "Leave a note on 'Pay the electricity bill' and Sort: does it follow its row?", "Leave a note on 'Book the dentist''s Delete button and add a task at the top: which Delete is it on?", "Leave a note on 'Water the plants' and Remove the first task: the pin should go and its row say it cannot be located."] },
-    { "id": "virtual", "group": "churn", "title": "Virtualised list", "path": "/tests/gauntlet/fixtures/virtual/",
+      "steps": [
+        "Leave a note on 'Book the dentist'. Add a task at the top twice: is the pin still on 'Book the dentist'?",
+        "Leave a note on 'Pay the electricity bill' and Sort: does it follow its row?",
+        "Leave a note on 'Book the dentist''s Delete button and add a task at the top: which Delete is it on?",
+        "Leave a note on 'Water the plants' and Remove the first task: the pin should go and its row say it cannot be located."
+      ]
+    },
+    {
+      "id": "virtual",
+      "group": "churn",
+      "title": "Virtualised list",
+      "path": "/tests/gauntlet/fixtures/virtual/",
       "why": "5,000 rows, only the visible ones in the DOM, recreated on every scroll (react-window, TanStack Virtual). The left list answers crittable:reveal for notes it knows.",
-      "steps": ["Leave a note on customer 5 in the left list. Is its pin shown straight away?", "Scroll the list far down and back: does the pin return to customer 5?", "Scroll far down, then open the note from the list: does the list scroll back to customer 6?"] },
-    { "id": "late", "group": "churn", "title": "Late, live and lazy content", "path": "/tests/gauntlet/fixtures/late/",
+      "steps": [
+        "Leave a note on customer 5 in the left list. Is its pin shown straight away?",
+        "Scroll the list far down and back: does the pin return to customer 5?",
+        "Scroll far down, then open the note from the list: does the list scroll back to customer 6?"
+      ]
+    },
+    {
+      "id": "late",
+      "group": "churn",
+      "title": "Late, live and lazy content",
+      "path": "/tests/gauntlet/fixtures/late/",
       "why": "A ticking clock, words rewritten as separate text nodes, content that arrives after 1.5s and 8s (past the tool's first six looks), and an infinite-scroll feed.",
-      "steps": ["Leave a note on the clock: it stays while the time changes.", "Select words in the rewritten sentence, leave a note, wait: the pin and quote stay.", "Leave notes on the hero and on the recommendation (after 8s), reload: how long after each arrives does its pin appear?", "Scroll to load Post 25, leave a note, reload, scroll down until it loads: the pin returns."] },
-    { "id": "shadow", "group": "reach", "title": "Web components (shadow DOM)", "path": "/tests/gauntlet/fixtures/shadow/",
+      "steps": [
+        "Leave a note on the clock: it stays while the time changes.",
+        "Select words in the rewritten sentence, leave a note, wait: the pin and quote stay.",
+        "Leave notes on the hero and on the recommendation (after 8s), reload: how long after each arrives does its pin appear?",
+        "Scroll to load Post 25, leave a note, reload, scroll down until it loads: the pin returns."
+      ]
+    },
+    {
+      "id": "shadow",
+      "group": "reach",
+      "title": "Web components (shadow DOM)",
+      "path": "/tests/gauntlet/fixtures/shadow/",
       "why": "Lit/Stencil/Shoelace: an element's insides are in a shadow root that document.querySelector cannot reach, so a note sees only the host.",
-      "steps": ["Leave a note on 'Buy Trail shoe'. Which element does it say it is on?", "Insert a card above it (console: document.querySelector('main').insertBefore(Object.assign(document.createElement('product-card'),{}), document.querySelector('product-card'))): does the pin stay on the Trail shoe?"] },
-    { "id": "iframe", "group": "reach", "title": "Same-origin iframe", "path": "/tests/gauntlet/fixtures/iframe/",
+      "steps": [
+        "Leave a note on 'Buy Trail shoe'. Which element does it say it is on?",
+        "Insert a card above it (console: document.querySelector('main').insertBefore(Object.assign(document.createElement('product-card'),{}), document.querySelector('product-card'))): does the pin stay on the Trail shoe?"
+      ]
+    },
+    {
+      "id": "iframe",
+      "group": "reach",
+      "title": "Same-origin iframe",
+      "path": "/tests/gauntlet/fixtures/iframe/",
       "why": "A page from the same site inside an <iframe> (Storybook canvas, email preview). Clicks inside it go to the frame's document.",
-      "steps": ["Press the add key and click the text inside the frame: is a note made? On what?"] },
-    { "id": "visuals", "group": "reach", "title": "SVG, canvas, images", "path": "/tests/gauntlet/fixtures/visuals/",
+      "steps": [
+        "Press the add key and click the text inside the frame: is a note made? On what?"
+      ]
+    },
+    {
+      "id": "visuals",
+      "group": "reach",
+      "title": "SVG, canvas, images",
+      "path": "/tests/gauntlet/fixtures/visuals/",
       "why": "Elements with no text: an SVG chart (anchors on one bar), a canvas (pixels only), an image with alt text.",
-      "steps": ["Leave a note on the tallest SVG bar, narrow the window: it stays on the bar.", "Leave notes on the canvas and the image, reload: both on their spots."] }
+      "steps": [
+        "Leave a note on the tallest SVG bar, narrow the window: it stays on the bar.",
+        "Leave notes on the canvas and the image, reload: both on their spots."
+      ]
+    }
   ]
 }

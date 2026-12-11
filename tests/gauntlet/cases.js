@@ -54,8 +54,17 @@ add('spa-history/jump-cross-route', 'opening a note from the list on another rou
   await t.openFromList(n); t.check(/\/settings$/.test(t.url()), 'should be on /settings, is on ' + t.url());
   await t.opened(n); await t.on(n);
 });
-add('spa-history/jump-no-fallback', 'the same, on a host with no SPA fallback (GitHub Pages, S3): the jump must not land on a 404', async t => {
+add('spa-history/jump-no-fallback', 'a router that answers crittable:navigate, on a host with no SPA fallback (GitHub Pages, S3): the jump routes without a load', async t => {
   await t.go(F + 'spa-history/'); await t.page.click('header a[href$="/settings"]'); await t.wait(600);
+  const n = await t.place('setting');
+  await t.page.click('header a[href$="/inbox"]'); await t.wait(600);
+  await t.openFromList(n);
+  t.check(!(await t.page.title()).includes('404') && !(await t.page.content()).includes('404 not found'), 'the jump loaded ' + t.url() + ', which the host answers with 404');
+  await t.opened(n);
+}, { server: 'nofallback' });
+
+add('spa-plain/jump-no-fallback', 'a router that does not answer crittable:navigate, on a host with no SPA fallback: the jump must not land on a 404', async t => {
+  await t.go(F + 'spa-plain/'); await t.page.click('header a[href$="/settings"]'); await t.wait(600);
   const n = await t.place('setting');
   await t.page.click('header a[href$="/inbox"]'); await t.wait(600);
   await t.openFromList(n);

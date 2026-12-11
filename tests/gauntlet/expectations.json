@@ -1,41 +1,5 @@
 {
   "_about": "Cases the tool is not expected to pass today (crittable 0.6.0, 2026-12-11), each with what was seen and, where it was traced, why. 'Confirmed' means the stored anchor was inspected; otherwise the cause is read from crittable/pinwall.js. 'BUG' marks a pin shown on the wrong element, which is worse than a lost one. Every case not listed is expected to pass.",
-  "mpa/pretty-url": {
-    "expect": "gap",
-    "why": "A page is keyed by its exact path, so about.html and /about (the same page on Netlify, Cloudflare Pages, Vercel) are two pages."
-  },
-  "mpa/tracking-params": {
-    "expect": "gap",
-    "why": "The whole query string is part of the page key, so ?utm_source=… makes another page and the note is not shown."
-  },
-  "spa-query/tracking-params": {
-    "expect": "gap",
-    "why": "As mpa/tracking-params: utm_source and fbclid make another page."
-  },
-  "spa-query/param-order": {
-    "expect": "gap",
-    "why": "The query string is compared as written, so ?id=3&view=detail is not ?view=detail&id=3."
-  },
-  "spa-history/jump-no-fallback": {
-    "expect": "gap",
-    "why": "Opening a note on another route uses location.assign, a full load; a host with no SPA fallback answers the deep route with 404."
-  },
-  "spa-hash/plain-anchor-not-route": {
-    "expect": "gap",
-    "why": "A plain #section link replaces the #/route in the address, so the page key drops the route and the route's notes vanish."
-  },
-  "spa-hash/jump-cross-route": {
-    "expect": "gap",
-    "why": "The jump changes only the hash, so the page does not reload; the note is handed over through sessionStorage, which is read only at start-up, so it never opens."
-  },
-  "early-router/route-switch": {
-    "expect": "gap",
-    "why": "Only history.pushState/replaceState on the history object are patched; a router calling History.prototype.pushState is not heard, so new notes are filed under the old route."
-  },
-  "navigation-api/route-switch": {
-    "expect": "gap",
-    "why": "Navigation API routes (navigate + intercept) call no pushState and fire no popstate or hashchange; the tool keeps the old route."
-  },
   "virtual/jump-unmounted": {
     "expect": "gap",
     "why": "As virtual/scroll-away-back; also, crittable:reveal is fired only on an element that was found, so a list cannot be asked to render an unmounted row."
@@ -75,5 +39,9 @@
   "visuals/svg-bar": {
     "expect": "gap",
     "why": "When the chart scales down, the pin stays at the old pixel distance from the SVG's corner and ends up off the bar (seen); same cause as transform/zoom-pan."
+  },
+  "spa-plain/jump-no-fallback": {
+    "expect": "gap",
+    "why": "By design: a router that does not answer crittable:navigate gets a full page load of the note's route, and a host with no SPA fallback answers that with 404. Answering crittable:navigate is the fix on the page's side."
   }
 }

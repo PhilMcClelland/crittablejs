@@ -170,6 +170,28 @@
     const route = hash.replace(/([?&])k=[A-Za-z0-9_-]{16,200}(?=&|$)/, '$1').replace(/[?&]$/, '').replace('?&', '?');
     return (trimmed || '/') + search + (/^#[\/!]./.test(route) ? route : '');
   };
+  /* Two addresses are the same page when a person would say so, whatever the address says exactly. The stored route
+     is never rewritten (a shared store outlives any copy of this script); routes are compared through this key:
+     - about.html and about are one page (hosts serve both), as are / and /index.html;
+     - query parameters in any order are the same query, and tracking parameters (utm_…, fbclid, gclid …) are not
+       part of the page at all. */
+  const TRACKING = /^(utm_[a-z_]+|fbclid|gclid|dclid|gbraid|wbraid|msclkid|yclid|igshid|mc_cid|mc_eid|_ga|_gl|ref_src)$/i;
+  const keyMemo = new Map();
+  const routeKey = r => {
+    let k = keyMemo.get(r);
+    if (k !== undefined) return k;
+    try {
+      const u = new URL(r, location.href);
+      const path = u.pathname.replace(/\/index\.html?$/, '/').replace(/\.html?$/, '');
+      const q = [...u.searchParams].filter(([n]) => !TRACKING.test(n)).sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0);
+      const qs = new URLSearchParams(q).toString();
+      k = path + (qs ? '?' + qs : '') + u.hash;
+    } catch (_) { k = String(r); }
+    if (keyMemo.size > 500) keyMemo.clear();
+    keyMemo.set(r, k);
+    return k;
+  };
+  const sameRoute = (a, b) => a === b || routeKey(a) === routeKey(b);
   const STEPS = [[36e5, 6e4, ' min ago'], [864e5, 36e5, ' h ago'], [12096e5, 864e5, ' d ago']];
   const since = (ts, long) => {
     if (long) return new Date(ts).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' });
@@ -1108,7 +1130,7 @@ aside.fail .listing{display:none}
 
   /* ---------- pins ---------- */
   /* the open note always has its pin on the page, whatever the filters say: the pin is what the note opens from */
-  const visiblePins = () => W.threads.filter(th => th.route === W.route && (th.id === W.openId || (W.showPins && (W.showResolved || !th.resolved))));
+  const visiblePins = () => W.threads.filter(th => sameRoute(th.route, W.route) && (th.id === W.openId || (W.showPins && (W.showResolved || !th.resolved))));
   /* which of the six colours a person wears: by the name shown, so the same name is the same face in every browser, and the
      colour never disagrees with the initials on it. Only a note with no name falls back to the id. */
   const colourOf = th => tintFor(String(th.authorName || '').trim().toLowerCase() || th.authorId) % AVATARS;
@@ -1141,7 +1163,7 @@ aside.fail .listing{display:none}
       dressPin(entry2, th);
       entry2.btn.setAttribute('aria-expanded', W.openId === id ? 'true' : 'false');
     }
-    for (const th of W.threads) if (th.route !== W.route) W.status[th.id] = 'other';
+    for (const th of W.threads) if (!sameRoute(th.route, W.route)) W.status[th.id] = 'other';
     wake();
   };
   const SEEK_MS = 6;
@@ -1718,7 +1740,7 @@ aside.fail .listing{display:none}
      anyone who cannot drag. */
   const startMove = id => {
     const th = lookup(id);
-    if (!th || READ_ONLY || th.route !== W.route) return;
+    if (!th || READ_ONLY || !sameRoute(th.route, W.route)) return;
     if (W.openId) shutThread(false);
     dropDraft(); dropPeek();
     W.moving = id;
@@ -1761,7 +1783,7 @@ aside.fail .listing{display:none}
     });
     const grab = evt => {
       const th = lookup(id);
-      if (evt.button !== 0 || !th || th.route !== W.route) return;
+      if (evt.button !== 0 || !th || !sameRoute(th.route, W.route)) return;
       down = { x: evt.clientX, y: evt.clientY, moved: false };
       bead.setPointerCapture(evt.pointerId);
     };
@@ -1859,7 +1881,7 @@ aside.fail .listing{display:none}
       }
       const now = clock();
       const entry2 = { v: FORMAT, id: newKey(), authorName: me.name, authorId: me.id, text: text.slice(0, OPTS.maxNote), created: now, updated: now,
-        route: W.route, anchor: d.anchor, resolved: false, replies: [] };
+        route: (routeChanged(), W.route), anchor: d.anchor, resolved: false, replies: [] };   // the address as it is now: a router may have changed it unheard
       if (me.avatar) entry2.authorAvatar = me.avatar;
       card.classList.add('saving'); card.classList.remove('failed'); field.readOnly = true; save.disabled = true; save.setAttribute('aria-busy', 'true');
       try { await depot.create(entry2); }
@@ -2025,7 +2047,7 @@ aside.fail .listing{display:none}
     if (!W.hotkeys || W.moving != null || inWidget(evt)) return;   // the single-key shortcuts are the reader's to turn off (More options)
     if ((keyIs(evt, 'next') || keyIs(evt, 'previous')) && !evt.shiftKey && !W.placing && W.showPins) {
       /* CARD.Walked: next / previous open note on this page, oldest first; focus stays on the card so the keys keep working */
-      const run = W.threads.filter(th => th.route === W.route && !th.resolved && th.text.trim()).sort((a, b) => a.created - b.created);
+      const run = W.threads.filter(th => sameRoute(th.route, W.route) && !th.resolved && th.text.trim()).sort((a, b) => a.created - b.created);
       if (!run.length) return;
       halt(evt);
       const at = run.findIndex(th => th.id === W.openId), step = keyIs(evt, 'next') ? 1 : -1;
@@ -2389,7 +2411,7 @@ aside.fail .listing{display:none}
     const keep = th => th.text.trim() && (W.showResolved || !th.resolved) && (!W.query || [th.text, th.authorName, th.route].some(s => s.toLowerCase().includes(W.query)));
     const order = (a, b) => (W.sort === 'unread' && isFresh(a) !== isFresh(b)) ? (isFresh(a) ? -1 : +1) : b.created - a.created;
     const shown = W.threads.filter(keep).sort(order);
-    const mineHere = shown.filter(th => th.route === W.route), others = shown.filter(th => th.route !== W.route);
+    const mineHere = shown.filter(th => sameRoute(th.route, W.route)), others = shown.filter(th => !sameRoute(th.route, W.route));
     nowHead.textContent = 'This page (' + mineHere.length + ')';
     awayHead.textContent = 'Other pages (' + others.length + ')';
     nowBox.hidden = !mineHere.length; awayBox.hidden = !others.length; noneNote.hidden = shown.length > 0;
@@ -2433,7 +2455,19 @@ aside.fail .listing{display:none}
     if (!th) return;
     /* on a phone the panel covers the page, so it steps aside for the note it was asked to open */
     if (sheetMode() && W.sideOpen) toggleSide(false);
-    if (th.route !== W.route) { if (!samePage(th.route)) return; handoff.put({ id, sidebar: W.sideOpen }); location.assign(new URL(th.route, location.href).href); return; }   // never follow an address that is not a page on this site; resolved against this page, as samePage judged it, not against a <base>
+    if (!sameRoute(th.route, W.route)) {
+      if (!samePage(th.route)) return;   // never follow an address that is not a page on this site
+      handoff.put({ id, sidebar: W.sideOpen });
+      const url = new URL(th.route, location.href).href;   // resolved against this page, as samePage judged it, not against a <base>
+      /* the page is asked first: crittable:navigate, fired on the document, cancelable, with { id, route, url }. A
+         single-page app answers by routing there itself (its router's push) and calling preventDefault(), so the page
+         does not reload, and a host with no fallback for deep addresses is never asked for one. The note opens when the
+         address changes. Unanswered, the address is loaded (for a hash route that is no reload either). */
+      const ev = new CustomEvent('crittable:navigate', { cancelable: true, detail: { id, route: th.route, url } });
+      try { document.dispatchEvent(ev); } catch (_) { /* a listener that throws has still been asked */ }
+      if (!ev.defaultPrevented) location.assign(url);
+      return;
+    }
     const elm = resolveEl(th);
     if (elm) {
       const mine = ++opening;
@@ -2457,11 +2491,17 @@ aside.fail .listing{display:none}
 
   /* ---------- routes and page changes ---------- */
   const routeChanged = () => {
-    const next = whereAmI();
-    if (next === W.route) return;
+    let next = whereAmI();
+    /* a plain #section link on a page routed by its hash leaves the hash route behind in the address, but not the page */
+    if (/#[\/!]./.test(W.route) && !/#[\/!]./.test(next) && W.route.split('#')[0] === next) next = W.route;
+    if (sameRoute(next, W.route)) return;
     W.route = next; W.tries = bare(); W.rounds = bare(); W.stale = bare(); W.status = bare();
     stopMove(); shutThread(false); dropDraft(); dropPeek();
     refreshPins(); scheduleList();
+    /* a note asked for on another route of this same document (a hash route, or a router that answered
+       crittable:navigate) arrives here rather than at start-up */
+    const pending = booted && handoff.take();
+    if (pending) setTimeout(() => { if (pending.sidebar) toggleSide(true); if (lookup(pending.id)) jumpTo(pending.id); }, TIME.arrive);
   };
   for (const name of ['pushState', 'replaceState']) {
     const orig = history[name];
@@ -2469,6 +2509,11 @@ aside.fail .listing{display:none}
   }
   addEventListener('popstate', routeChanged);
   addEventListener('hashchange', routeChanged);
+  /* Not every router is heard through the patch above: one that took History.prototype.pushState for itself before this
+     script loaded, or the Navigation API, which changes the address with no pushState and no popstate. So the address
+     is also watched: the Navigation API's own event where there is one, and a look every quarter second. */
+  if (window.navigation && typeof window.navigation.addEventListener === 'function') window.navigation.addEventListener('currententrychange', () => queueMicrotask(routeChanged));
+  { let seen = location.href; setInterval(() => { if (location.href !== seen) { seen = location.href; routeChanged(); } }, 250); }
   addEventListener('resize', () => wake());
   /* The page changed, so a lost pin may have somewhere to sit now. It is looked for again, but each time one is looked
      for and not found it waits twice as long before the next look (1s, 2s … 30s): on a page that changes every second,

@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/tests/gauntlet/fixtures/fixture.css"><title>Tabs, disclosures, until-found</title>
+<style>
+.tablist{display:flex;gap:4px;border-bottom:1px solid #ddd;margin-bottom:12px}
+.tablist button{border-radius:6px 6px 0 0;border-bottom:0}
+.tablist button[aria-selected=true]{background:#1d4ed8;color:#fff}
+.tabpanel{display:none}.tabpanel.current{display:block}
+details{background:#fff;border:1px solid #ddd;border-radius:10px;padding:10px 14px;margin-bottom:10px}
+</style>
+<script src="/tests/gauntlet/kit.js" data-group="tabs"></script></head>
+<body>
+<header class="top"><b>Settings</b></header>
+<main>
+<h2>Tabs that answer crittable:reveal</h2>
+<div class="card tabs" id="tabs-polite">
+  <div class="tablist" role="tablist"><button role="tab" aria-selected="true" data-for="t-general">General</button><button role="tab" aria-selected="false" data-for="t-billing">Billing</button><button role="tab" aria-selected="false" data-for="t-team">Team</button></div>
+  <section class="tabpanel current" id="t-general"><p>General settings.</p></section>
+  <section class="tabpanel" id="t-billing"><p class="billing-plan" data-g="polite-tab">Billing: you are on the yearly plan, renewing in March.</p></section>
+  <section class="tabpanel" id="t-team"><p>Three people on the team.</p></section>
+</div>
+<h2>Tabs that know nothing about the tool</h2>
+<div class="card tabs" id="tabs-plain">
+  <div class="tablist" role="tablist"><button role="tab" aria-selected="true" data-for="p-profile">Profile</button><button role="tab" aria-selected="false" data-for="p-security">Security</button></div>
+  <section class="tabpanel current" id="p-profile"><p>Your profile.</p></section>
+  <section class="tabpanel" id="p-security"><p class="security-2fa" data-g="plain-tab">Two-factor authentication is off. Turn it on.</p></section>
+</div>
+<h2>Disclosure (&lt;details&gt;)</h2>
+<details class="faq"><summary>How do refunds work?</summary><p class="refund-answer" data-g="details">Refunds go back to the card you paid with, within five working days.</p></details>
+<details class="faq"><summary>Can I change plans?</summary><p>Yes, at any time.</p></details>
+<h2>hidden="until-found"</h2>
+<div class="card"><button class="expander" onclick="var s=document.getElementById('more');s.hidden=!s.hidden">Show more</button>
+<div id="more" hidden="until-found"><p class="found-copy" data-g="until-found">This text is hidden until found: find-in-page, or the tool, can reveal it.</p></div></div>
+<div style="height:600px"></div>
+</main>
+<script>
+document.querySelectorAll('.tabs').forEach(function (box) {
+  var show = function (id) { box.querySelectorAll('[role=tab]').forEach(function (b) { b.setAttribute('aria-selected', String(b.dataset.for === id)); });
+    box.querySelectorAll('.tabpanel').forEach(function (p) { p.classList.toggle('current', p.id === id); }); };
+  box.addEventListener('click', function (e) { var b = e.target.closest('[role=tab]'); if (b) show(b.dataset.for); });
+  box.__show = show;
+});
+/* only the first set of tabs listens: the tool asks before opening a note on something it cannot see */
+document.getElementById('tabs-polite').addEventListener('crittable:reveal', function (e) {
+  var panel = e.target.closest('.tabpanel'); if (!panel) return;
+  e.currentTarget.__show(panel.id); e.preventDefault();
+});
+</script>
+<script src="/crittable/crittable.js"></script>
+</body></html>

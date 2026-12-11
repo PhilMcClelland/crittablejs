@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/tests/gauntlet/fixtures/fixture.css"><title>Nested scrollers</title>
+<style>
+.carousel{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:8px}
+.slide{flex:0 0 280px;height:180px;scroll-snap-align:start;background:#fff;border:1px solid #ddd;border-radius:10px;padding:16px}
+.table-wrap{max-height:320px;overflow:auto;border:1px solid #ddd;border-radius:10px;background:#fff}
+table{border-collapse:collapse;min-width:1600px}
+th,td{padding:8px 12px;border-bottom:1px solid #eee;white-space:nowrap;text-align:left}
+thead th{position:sticky;top:0;background:#f3f4f6;z-index:2}
+tbody th{position:sticky;left:0;background:#fff;z-index:1}
+</style>
+<script src="/tests/gauntlet/kit.js" data-group="nested"></script></head>
+<body>
+<header class="top"><b>Nested scrollers</b></header>
+<main>
+<h1>Carousel</h1>
+<div class="carousel" data-g="carousel"><div class="slide"><h2>Slide 1</h2><p class="slide-copy">Caption for slide 1.</p></div>
+<div class="slide"><h2>Slide 2</h2><p class="slide-copy">Caption for slide 2.</p></div>
+<div class="slide"><h2>Slide 3</h2><p class="slide-copy">Caption for slide 3.</p></div>
+<div class="slide"><h2>Slide 4</h2><p class="slide-copy">Caption for slide 4.</p></div>
+<div class="slide"><h2>Slide 5</h2><p class="slide-copy">Caption for slide 5.</p></div>
+<div class="slide"><h2>Slide 6</h2><p class="slide-copy">Caption for slide 6.</p></div>
+<div class="slide"><h2>Slide 7</h2><p class="slide-copy" data-g="slide7">Caption for slide 7.</p></div>
+<div class="slide"><h2>Slide 8</h2><p class="slide-copy">Caption for slide 8.</p></div>
+<div class="slide"><h2>Slide 9</h2><p class="slide-copy">Caption for slide 9.</p></div></div>
+<h1 style="margin-top:24px">Wide table, sticky header and first column</h1>
+<div class="table-wrap" data-g="table-wrap"><table><thead><tr><th>Region</th><th>Week 1</th>
+<th>Week 2</th>
+<th>Week 3</th>
+<th>Week 4</th>
+<th>Week 5</th>
+<th>Week 6</th>
+<th>Week 7</th>
+<th>Week 8</th>
+<th>Week 9</th>
+<th>Week 10</th>
+<th>Week 11</th>
+<th>Week 12</th>
+<th>Week 13</th>
+<th>Week 14</th></tr></thead><tbody>
+<tr><th>Region 1</th><td>1</td>
+<td>2</td>
+<td>3</td>
+<td>4</td>
+<td>5</td>
+<td>6</td>
+<td>7</td>
+<td>8</td>
+<td>9</td>
+<td>10</td>
+<td>11</td>
+<td>12</td>
+<td>13</td>
+<td>14</td></tr>
+<tr><th>Region 2</th><td>2</td>
+<td>4</td>
+<td>6</td>
+<td>8</td>
+<td>10</td>
+<td>12</td>
+<td>14</td>
+<td>16</td>
+<td>18</td>
+<td>20</td>
+<td>22</td>
+<td>24</td>
+<td>26</td>
+<td>28</td></tr>
+<tr><th>Region 3</th><td>3</td>
+<td>6</td>
+<td>9</td>
+<td>12</td>
+<td>15</td>
+<td>18</td>
+<td>21</td>
+<td>24</td>
+<td>27</td>
+<td>30</td>
+<td>33</td>
+<td>36</td>
+<td>39</td>
+<td>42</td></tr>
+<tr><th>Region 4</th><td>4</td>
+<td>8</td>
+<td>12</td>
+<td>16</td>
+<td>20</td>
+<td>24</td>
+<td>28</td>
+<td>32</td>
+<td>36</td>
+<td>40</td>
+<td>44</td>
+<td>48</td>
+<td>52</td>
+<td>56</td></tr>
+<tr><th>Region 5</th><td>5</td>
+<td>10</td>
+<td>15</td>
+<td>20</td>
+<td>25</td>
+<td>30</td>
+<td>35</td>
+<td>40</td>
+<td>45</td>
+<td>50</td>
+<td>55</td>
+<td>60</td>
+<td>65</td>
+<td>70</td></tr>
+<tr><th>Region 6</th><td>6</td>
+<td>12</td>
+<td>18</td>
+<td>24</td>
+<td>30</td>
+<td>36</td>
+<td>42</td>
+<td>48</td>
+<td>54</td>
+<td>60</td>
+<td>66</td>
+<td>72</td>
+<td>78</td>
+<td>84</td></tr>
+<tr><th>Region 7</th><td>7</td>
+<td>14</td>
+<td>21</td>
+<td>28</td>
+<td>35</td>
+<td>42</td>
+<td>49</td>
+<td>56</td>
+<td>63</td>
+<td>70</td>
+<td>77</td>
+<td>84</td>
+<td>91</td>
+<td>98</td></tr>
+<tr><th>Region 8</th><td>8</td>
+<td>16</td>
+<td>24</td>
+<td>32</td>
+<td>40</td>
+<td>48</td>
+<td>56</td>
+<td>64</td>
+<td>72</td>
+<td>80</td>
+<td>88</td>
+<td>96</td>
+<td>104</td>
+<td>112</td></tr>
+<tr><th>Region 9</th><td>9</td>
+<td>18</td>
+<td>27</td>
+<td>36</td>
+<td>45</td>
+<td>54</td>
+<td>63</td>
+<td>72</td>
+<td>81</td>
+<td>90</td>
+<td>99</td>
+<td>108</td>
+<td>117</td>
+<td>126</td></tr>
+<tr><th>Region 10</th><td>10</td>
+<td>20</td>
+<td>30</td>
+<td>40</td>
+<td>50</td>
+<td>60</td>
+<td>70</td>
+<td>80</td>
+<td>90</td>
+<td>100</td>
+<td>110</td>
+<td>120</td>
+<td>130</td>
+<td>140</td></tr>
+<tr><th>Region 11</th><td>11</td>
+<td>22</td>
+<td>33</td>
+<td>44</td>
+<td>55</td>
+<td>66</td>
+<td>77</td>
+<td>88</td>
+<td>99</td>
+<td>110</td>
+<td>121</td>
+<td>132</td>
+<td>143</td>
+<td>154</td></tr>
+<tr><th>Region 12</th><td>12</td>
+<td>24</td>
+<td>36</td>
+<td>48</td>
+<td>60</td>
+<td>72</td>
+<td>84</td>
+<td>96</td>
+<td>108</td>
+<td>120</td>
+<td>132</td>
+<td>144</td>
+<td>156</td>
+<td>168</td></tr>
+<tr><th>Region 13</th><td>13</td>
+<td>26</td>
+<td>39</td>
+<td>52</td>
+<td>65</td>
+<td>78</td>
+<td>91</td>
+<td>104</td>
+<td>117</td>
+<td>130</td>
+<td>143</td>
+<td>156</td>
+<td>169</td>
+<td>182</td></tr>
+<tr><th>Region 14</th><td>14</td>
+<td>28</td>
+<td>42</td>
+<td>56</td>
+<td>70</td>
+<td>84</td>
+<td>98</td>
+<td>112</td>
+<td>126</td>
+<td>140</td>
+<td>154</td>
+<td>168</td>
+<td>182</td>
+<td>196</td></tr>
+<tr><th>Region 15</th><td>15</td>
+<td>30</td>
+<td>45</td>
+<td>60</td>
+<td>75</td>
+<td>90</td>
+<td>105</td>
+<td>120</td>
+<td>135</td>
+<td>150</td>
+<td>165</td>
+<td>180</td>
+<td>195</td>
+<td>210</td></tr>
+<tr><th>Region 16</th><td>16</td>
+<td>32</td>
+<td>48</td>
+<td>64</td>
+<td>80</td>
+<td>96</td>
+<td>112</td>
+<td>128</td>
+<td>144</td>
+<td>160</td>
+<td>176</td>
+<td>192</td>
+<td>208</td>
+<td>224</td></tr>
+<tr><th>Region 17</th><td>17</td>
+<td>34</td>
+<td>51</td>
+<td>68</td>
+<td>85</td>
+<td>102</td>
+<td>119</td>
+<td>136</td>
+<td>153</td>
+<td>170</td>
+<td>187</td>
+<td>204</td>
+<td>221</td>
+<td>238</td></tr>
+<tr><th>Region 18</th><td>18</td>
+<td>36</td>
+<td>54</td>
+<td>72</td>
+<td>90</td>
+<td>108</td>
+<td>126</td>
+<td>144</td>
+<td>162</td>
+<td>180</td>
+<td>198</td>
+<td>216</td>
+<td>234</td>
+<td>252</td></tr>
+<tr><th>Region 19</th><td>19</td>
+<td>38</td>
+<td>57</td>
+<td>76</td>
+<td>95</td>
+<td>114</td>
+<td>133</td>
+<td>152</td>
+<td>171</td>
+<td>190</td>
+<td>209</td>
+<td>228</td>
+<td>247</td>
+<td>266</td></tr>
+<tr><th>Region 20</th><td>20</td>
+<td>40</td>
+<td>60</td>
+<td>80</td>
+<td>100</td>
+<td>120</td>
+<td>140</td>
+<td>160</td>
+<td>180</td>
+<td>200</td>
+<td>220</td>
+<td>240</td>
+<td>260</td>
+<td>280</td></tr>
+<tr><th>Region 21</th><td>21</td>
+<td>42</td>
+<td>63</td>
+<td>84</td>
+<td>105</td>
+<td>126</td>
+<td>147</td>
+<td>168</td>
+<td>189</td>
+<td>210</td>
+<td>231</td>
+<td>252</td>
+<td>273</td>
+<td>294</td></tr>
+<tr><th>Region 22</th><td>22</td>
+<td>44</td>
+<td>66</td>
+<td>88</td>
+<td>110</td>
+<td>132</td>
+<td>154</td>
+<td>176</td>
+<td>198</td>
+<td>220</td>
+<td>242</td>
+<td>264</td>
+<td>286</td>
+<td>308</td></tr>
+<tr><th>Region 23</th><td>23</td>
+<td>46</td>
+<td>69</td>
+<td>92</td>
+<td>115</td>
+<td>138</td>
+<td>161</td>
+<td>184</td>
+<td>207</td>
+<td>230</td>
+<td>253</td>
+<td>276</td>
+<td>299</td>
+<td>322</td></tr>
+<tr><th>Region 24</th><td>24</td>
+<td>48</td>
+<td>72</td>
+<td>96</td>
+<td>120</td>
+<td>144</td>
+<td>168</td>
+<td>192</td>
+<td>216</td>
+<td>240</td>
+<td>264</td>
+<td>288</td>
+<td>312</td>
+<td>336</td></tr>
+<tr><th>Region 25</th><td>25</td>
+<td>50</td>
+<td>75</td>
+<td>100</td>
+<td>125</td>
+<td>150</td>
+<td>175</td>
+<td>200</td>
+<td>225</td>
+<td>250</td>
+<td>275</td>
+<td>300</td>
+<td>325</td>
+<td>350</td></tr>
+<tr><th>Region 26</th><td>26</td>
+<td>52</td>
+<td>78</td>
+<td>104</td>
+<td>130</td>
+<td>156</td>
+<td>182</td>
+<td>208</td>
+<td>234</td>
+<td>260</td>
+<td>286</td>
+<td>312</td>
+<td>338</td>
+<td>364</td></tr>
+<tr><th>Region 27</th><td>27</td>
+<td>54</td>
+<td>81</td>
+<td>108</td>
+<td>135</td>
+<td>162</td>
+<td>189</td>
+<td>216</td>
+<td>243</td>
+<td>270</td>
+<td>297</td>
+<td>324</td>
+<td>351</td>
+<td>378</td></tr>
+<tr><th>Region 28</th><td>28</td>
+<td>56</td>
+<td>84</td>
+<td>112</td>
+<td>140</td>
+<td>168</td>
+<td>196</td>
+<td>224</td>
+<td>252</td>
+<td>280</td>
+<td>308</td>
+<td>336</td>
+<td>364</td>
+<td>392</td></tr>
+<tr><th>Region 29</th><td>29</td>
+<td>58</td>
+<td>87</td>
+<td>116</td>
+<td>145</td>
+<td>174</td>
+<td>203</td>
+<td>232</td>
+<td>261</td>
+<td>290</td>
+<td>319</td>
+<td>348</td>
+<td>377</td>
+<td>406</td></tr>
+<tr><th>Region 30</th><td>30</td>
+<td>60</td>
+<td>90</td>
+<td>120</td>
+<td>150</td>
+<td>180</td>
+<td>210</td>
+<td>240</td>
+<td>270</td>
+<td>300</td>
+<td>330</td>
+<td data-g="cell">360 units</td>
+<td>390</td>
+<td>420</td></tr>
+<tr><th>Region 31</th><td>31</td>
+<td>62</td>
+<td>93</td>
+<td>124</td>
+<td>155</td>
+<td>186</td>
+<td>217</td>
+<td>248</td>
+<td>279</td>
+<td>310</td>
+<td>341</td>
+<td>372</td>
+<td>403</td>
+<td>434</td></tr>
+<tr><th>Region 32</th><td>32</td>
+<td>64</td>
+<td>96</td>
+<td>128</td>
+<td>160</td>
+<td>192</td>
+<td>224</td>
+<td>256</td>
+<td>288</td>
+<td>320</td>
+<td>352</td>
+<td>384</td>
+<td>416</td>
+<td>448</td></tr>
+<tr><th>Region 33</th><td>33</td>
+<td>66</td>
+<td>99</td>
+<td>132</td>
+<td>165</td>
+<td>198</td>
+<td>231</td>
+<td>264</td>
+<td>297</td>
+<td>330</td>
+<td>363</td>
+<td>396</td>
+<td>429</td>
+<td>462</td></tr>
+<tr><th>Region 34</th><td>34</td>
+<td>68</td>
+<td>102</td>
+<td>136</td>
+<td>170</td>
+<td>204</td>
+<td>238</td>
+<td>272</td>
+<td>306</td>
+<td>340</td>
+<td>374</td>
+<td>408</td>
+<td>442</td>
+<td>476</td></tr>
+<tr><th>Region 35</th><td>35</td>
+<td>70</td>
+<td>105</td>
+<td>140</td>
+<td>175</td>
+<td>210</td>
+<td>245</td>
+<td>280</td>
+<td>315</td>
+<td>350</td>
+<td>385</td>
+<td>420</td>
+<td>455</td>
+<td>490</td></tr>
+<tr><th>Region 36</th><td>36</td>
+<td>72</td>
+<td>108</td>
+<td>144</td>
+<td>180</td>
+<td>216</td>
+<td>252</td>
+<td>288</td>
+<td>324</td>
+<td>360</td>
+<td>396</td>
+<td>432</td>
+<td>468</td>
+<td>504</td></tr>
+<tr><th>Region 37</th><td>37</td>
+<td>74</td>
+<td>111</td>
+<td>148</td>
+<td>185</td>
+<td>222</td>
+<td>259</td>
+<td>296</td>
+<td>333</td>
+<td>370</td>
+<td>407</td>
+<td>444</td>
+<td>481</td>
+<td>518</td></tr>
+<tr><th>Region 38</th><td>38</td>
+<td>76</td>
+<td>114</td>
+<td>152</td>
+<td>190</td>
+<td>228</td>
+<td>266</td>
+<td>304</td>
+<td>342</td>
+<td>380</td>
+<td>418</td>
+<td>456</td>
+<td>494</td>
+<td>532</td></tr>
+<tr><th>Region 39</th><td>39</td>
+<td>78</td>
+<td>117</td>
+<td>156</td>
+<td>195</td>
+<td>234</td>
+<td>273</td>
+<td>312</td>
+<td>351</td>
+<td>390</td>
+<td>429</td>
+<td>468</td>
+<td>507</td>
+<td>546</td></tr>
+<tr><th>Region 40</th><td>40</td>
+<td>80</td>
+<td>120</td>
+<td>160</td>
+<td>200</td>
+<td>240</td>
+<td>280</td>
+<td>320</td>
+<td>360</td>
+<td>400</td>
+<td>440</td>
+<td>480</td>
+<td>520</td>
+<td>560</td></tr>
+</tbody></table></div>
+<div style="height:900px"></div>
+</main>
+<script src="/crittable/crittable.js"></script>
+</body></html>

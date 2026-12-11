@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/tests/gauntlet/fixtures/fixture.css"><title>Images, SVG, canvas</title>
+<script src="/tests/gauntlet/kit.js" data-group="visuals"></script></head>
+<body>
+<header class="top"><b>Media</b></header>
+<main><div class="grid">
+<figure class="card"><svg viewBox="0 0 200 120" width="100%" role="img" aria-label="Sales chart" data-g="svg"><rect x="10" y="60" width="30" height="50" fill="#93c5fd"/><rect x="60" y="30" width="30" height="80" fill="#60a5fa"/><rect class="bar-peak" x="110" y="10" width="30" height="100" fill="#2563eb" data-g="svg-bar"/><rect x="160" y="50" width="30" height="60" fill="#93c5fd"/></svg><figcaption>SVG chart: a pin on the tallest bar.</figcaption></figure>
+<figure class="card"><canvas width="240" height="140" aria-label="Heat map" data-g="canvas"></canvas><figcaption>Canvas: no elements inside, only pixels. A pin keeps its offset.</figcaption></figure>
+<figure class="card"><img alt="A mountain at dusk" data-g="img" width="240" height="140" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 140'%3E%3Crect width='240' height='140' fill='%23312e81'/%3E%3Cpath d='M0 140 L90 40 L150 110 L190 70 L240 140Z' fill='%23a5b4fc'/%3E%3C/svg%3E"><figcaption>Image with alt text.</figcaption></figure>
+</div></main>
+<script>
+(function () { var c = document.querySelector('canvas').getContext('2d');
+  for (var x = 0; x < 12; x++) for (var y = 0; y < 7; y++) { c.fillStyle = 'hsl(' + (200 + (x * y * 7) % 160) + ',70%,55%)'; c.fillRect(x * 20, y * 20, 19, 19); } })();
+</script>
+<script src="/crittable/crittable.js"></script>
+</body></html>

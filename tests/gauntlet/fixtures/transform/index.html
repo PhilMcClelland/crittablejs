@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/tests/gauntlet/fixtures/fixture.css"><title>Transforms and zoom</title>
+<style>
+.viewport{position:relative;height:420px;overflow:hidden;background:#e5e7eb;border-radius:10px}
+.canvas{position:absolute;left:0;top:0;width:1400px;height:900px;transform-origin:0 0;background:radial-gradient(#cbd5e1 1px,transparent 1px) 0 0/20px 20px}
+.sticky-note{position:absolute;width:180px;padding:12px;background:#fde68a;border-radius:6px;box-shadow:0 2px 4px rgba(0,0,0,.2)}
+.transformed{transform:translateZ(0);border:1px dashed #999;padding:12px;height:160px;position:relative}
+.fixed-inside{position:fixed;left:20px;bottom:20px;background:#fff;border:1px solid #999;padding:8px;border-radius:6px}
+.zoomed{zoom:1.5}
+</style>
+<script src="/tests/gauntlet/kit.js" data-group="transform"></script></head>
+<body>
+<header class="top"><b>Whiteboard</b><button class="zoom-in" data-g="zoom-in">Zoom in</button><button class="zoom-out">Zoom out</button><button class="pan" data-g="pan">Pan right</button></header>
+<main>
+<div class="viewport"><div class="canvas" id="canvas">
+<div class="sticky-note idea" style="left:120px;top:80px" data-g="board-note">Idea: weekly digest email</div>
+<div class="sticky-note" style="left:420px;top:200px">Idea: dark mode</div>
+<div class="sticky-note far" style="left:900px;top:300px" data-g="far-note">Idea: offline mode (off to the right)</div>
+</div></div>
+<h2 style="margin-top:20px">position:fixed inside a transformed box</h2>
+<div class="transformed"><p>The box has a transform, so the "fixed" badge inside it is really positioned against the box and scrolls with the page.</p><div class="fixed-inside" data-g="fixed-in-transform">Fixed? Not really.</div></div>
+<h2>CSS zoom</h2>
+<div class="zoomed card"><p class="zoomed-copy" data-g="zoomed">This card has zoom:1.5.</p></div>
+<div style="height:900px"></div>
+</main>
+<script>
+(function () { var c = document.getElementById('canvas'), s = 1, x = 0;
+  var put = function () { c.style.transform = 'translate(' + x + 'px,0) scale(' + s + ')'; };
+  document.querySelector('.zoom-in').onclick = function () { s = Math.min(2, s + .25); put(); };
+  document.querySelector('.zoom-out').onclick = function () { s = Math.max(.5, s - .25); put(); };
+  document.querySelector('.pan').onclick = function () { x -= 300; put(); };
+  window.__board = { set: function (scale, dx) { s = scale; x = dx; put(); } }; })();
+</script>
+<script src="/crittable/crittable.js"></script>
+</body></html>

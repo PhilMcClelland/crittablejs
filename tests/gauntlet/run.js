@@ -1,0 +1,214 @@
+#!/usr/bin/env node
+// The anchoring gauntlet's runner. Manual trigger only: it is not part of smoke_test.py or the push checks.
+//   PLAYWRIGHT_CORE=/path/to/playwright-core node tests/gauntlet/run.js [options]
+//     --only <text>        run the cases whose id contains <text> (repeatable, comma-separated)
+//     --repeat <n>         run every case n times (default 1); a case that passes some times and fails others is FLAKY
+//     --viewports <list>   desktop sizes, e.g. 1280x800,1024x700 (default 1280x800); a case that fixes its own size keeps it
+//     --headed             show the browser
+//     --list               list the cases and exit
+// It places every note through the tool's own interface (the add key, a click or a drag on the element), then scrolls,
+// reloads, resizes, re-renders and navigates, and checks where the pin is. Each case's expected outcome is in
+// expectations.json: "pass" or "gap" (a known limit, with the reason). Results go to tests/gauntlet/results/latest.json and
+// latest.md, which the gauntlet's index page shows. Exit code 1 only for a case expected to pass that did not.
+'use strict';
+const path = require('path'), fs = require('fs');
+const { start } = require('./serve');
+const CASES = require('./cases');
+
+const argv = process.argv.slice(2), opt = n => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : null; };
+const only = argv.flatMap((a, i) => argv[i - 1] === '--only' ? a.split(',') : []);
+const repeat = Math.max(1, Number(opt('--repeat')) || 1);
+const viewports = (opt('--viewports') || '1280x800').split(',').map(s => { const [width, height] = s.split('x').map(Number); return { width, height }; });
+const EXPECT = JSON.parse(fs.readFileSync(path.join(__dirname, 'expectations.json'), 'utf8'));
+const chosen = CASES.filter(c => !only.length || only.some(o => c.id.includes(o)));
+if (argv.includes('--list')) { for (const c of chosen) console.log(c.id.padEnd(40), (EXPECT[c.id] || {}).expect || 'pass', '-', c.title); process.exit(0); }
+let pw;
+try { pw = require(process.env.PLAYWRIGHT_CORE || 'playwright-core'); }
+catch (_) { console.error('gauntlet: playwright-core not found. Set PLAYWRIGHT_CORE, or npm install --no-save playwright-core@1.49.1'); process.exit(2); }
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+class Miss extends Error {}
+const TOL = 6;   // px: how far a pin may drift from its spot before it counts as moved
+
+/* everything a case can do, bound to one page */
+const harness = (page, base) => {
+  const t = { page, notes: [] };
+  const sel = g => '[data-g="' + g.replace(/"/g, '\\"') + '"]';
+  t.el = g => page.locator(sel(g)).first();
+  t.check = (ok, msg) => { if (!ok) throw new Miss(msg); };
+  t.wait = ms => page.waitForTimeout(ms);
+  t.go = async (p, { boot = 900 } = {}) => {
+    const r = await page.goto(base + p);
+    t.status404 = r ? r.status() === 404 : false;
+    await page.waitForFunction(() => { const h = document.querySelector('pin-note-board'); return !!(h && h.shadowRoot && h.shadowRoot.querySelector('.dock')); }, null, { timeout: 8000 }).catch(() => {});
+    await t.wait(boot);
+  };
+  t.reload = async () => { await page.reload(); await page.waitForFunction(() => !!document.querySelector('pin-note-board'), null, { timeout: 8000 }).catch(() => {}); await t.wait(900); };
+  t.url = () => page.url().slice(base.length);
+  /* the page's own controls are pressed directly: a pointer travelling there could cross a pin and open its preview over the control */
+  t.click = async g => { await t.el(g).evaluate(e => e.click()); await t.wait(400); };
+  t.scrollWin = async y => { await page.evaluate(y => scrollTo(0, y === 'max' ? document.documentElement.scrollHeight : y), y); await t.wait(250); };
+  t.scrollEl = async (g, top, left) => { await page.evaluate(([s, top, left]) => { const e = document.querySelector(s); if (top != null) e.scrollTop = top === 'max' ? e.scrollHeight : top; if (left != null) e.scrollLeft = left; }, [sel(g), top, left]); await t.wait(300); };
+  t.into = async g => { await t.el(g).evaluate(e => e.scrollIntoView({ block: 'center', inline: 'center' })); await t.wait(300); };
+  t.resize = async (width, height) => { await page.setViewportSize({ width, height }); await t.wait(500); };
+  t.box = async g => { const b = await t.el(g).boundingBox().catch(() => null); return b; };
+  const shadowClick = async css => { await page.locator('pin-note-board ' + css).first().click(); };
+  /* the launcher says whether the list is open (aria-expanded); the list's own close button is in the DOM either way */
+  t.panel = async on => {
+    const isOpen = await page.evaluate(() => document.querySelector('pin-note-board').shadowRoot.querySelector('.dock button').getAttribute('aria-expanded') === 'true').catch(() => false);
+    const press = async css => { try { await page.locator('pin-note-board ' + css).first().click({ timeout: 3000 }); } catch (_) { throw new Miss('the tool\'s own controls cannot be clicked here (' + css + '): something covers them or makes them inert'); } };
+    if (on && !isOpen) { await press('.dock button'); await t.wait(450); }
+    if (!on && isOpen) { await press('aside button[aria-label="Close list"]'); await t.wait(400); }
+  };
+  /* Place a note on element g, at a fraction of its box (fx, fy), or by dragging across its words (select: [fromFx, toFx]). */
+  t.place = async (g, { fx = 0.3, fy = 0.5, text, select } = {}) => {
+    await t.el(g).waitFor({ state: 'attached', timeout: 10000 });
+    const b0 = await t.box(g);
+    if (!b0 || b0.y < 0 || b0.y + b0.height > page.viewportSize().height) await t.into(g);
+    const before = await t.threads();
+    await t.calm();
+    await page.evaluate(() => { const a = document.activeElement; if (a && a !== document.body && a.blur) a.blur(); });   // the add key is the page's, not a focused control's
+    await page.keyboard.press('c'); await t.wait(700);   // the list slides in and the page makes room for it: measure after
+    let b = await t.box(g); t.check(b, 'element ' + g + ' has no box to place a note on');
+    /* the add key opens the list on a desktop; it is shut only when it covers the spot, since shutting it is a click
+       elsewhere on the page, and that alone closes light-dismiss popovers */
+    const list = await page.evaluate(() => { const a = document.querySelector('pin-note-board').shadowRoot.querySelector('aside'); const r = a && a.getBoundingClientRect(); return r && r.width ? { x: r.left, w: r.width } : null; });
+    if (list && b.x + b.width * fx > list.x - 20) { await t.panel(false); b = await t.box(g); t.check(b, 'element ' + g + ' has no box to place a note on'); }
+    let x = b.x + b.width * fx, y = b.y + b.height * fy;
+    if (select) { await page.mouse.move(b.x + b.width * select[0], y); await page.mouse.down(); await page.mouse.move(b.x + b.width * select[1], y, { steps: 6 }); await page.mouse.up(); x = b.x + b.width * select[0]; }
+    else await page.mouse.click(x, y);
+    await t.wait(500);
+    text = text || 'note on ' + g;
+    await page.keyboard.type(text); await page.keyboard.press('Enter'); await t.wait(800);
+    const after = await t.threads(), made = after.find(th => !before.some(o => o.id === th.id));
+    t.check(made, 'placing a note on ' + g + ' made no note');
+    const n = [...after].sort((a, c) => a.created - c.created).findIndex(th => th.id === made.id) + 1;
+    await t.calm();
+    await page.mouse.move(2, 2);   // off the pin: a pointer resting on a pin opens its preview card, which moves the pin
+    await t.wait(600);   // and the page takes back the room the list had
+    const note = { id: made.id, route: made.route, n, g, fx: (x - b.x) / b.width, fy: (y - b.y) / b.height, ox: x - b.x, oy: y - b.y, anchor: made.anchor, text };
+    /* the pin's own shape puts its centre a fixed distance from the spot: learnt here, while the spot is known */
+    const p = await t.pin(note);
+    t.check(p && p.visible, 'the new pin on ' + g + ' is not shown');
+    const now = await t.box(g); t.check(now, 'element ' + g + ' vanished as the note was made');
+    note.px = p.cx - (now.x + note.ox); note.py = p.cy - (now.y + note.oy);   // measured against the element as it is now: the page may have moved since the click
+    t.notes.push(note);
+    return note;
+  };
+  /* back to plain reading: the tool stays in adding mode after a note is made, and an open card or the list may be up */
+  t.calm = async () => {
+    for (let i = 0; i < 8; i++) {
+      const st = await page.evaluate(() => { const r = document.querySelector('pin-note-board').shadowRoot;
+        return { aim: document.documentElement.classList.contains('pw-aim'), card: !!r.querySelector('.card'), list: r.querySelector('.dock button').getAttribute('aria-expanded') === 'true' }; }).catch(() => ({}));
+      /* adding mode is left with the launcher ("Stop adding a note"), as a reader would: Escape there depends on focus */
+      if (st.aim) { await page.locator('pin-note-board .dock button').first().click({ timeout: 3000 }).catch(() => {}); await t.wait(300); continue; }
+      /* a card: Escape, and focus off the pin, whose focus would raise its preview again */
+      if (st.card) { await page.keyboard.press('Escape'); await page.evaluate(() => { const r = document.querySelector('pin-note-board').shadowRoot; if (r.activeElement && r.activeElement.blur) r.activeElement.blur(); }); await t.wait(250); continue; }
+      if (st.list) { await t.panel(false); continue; }
+      return;
+    }
+  };
+  t.threads = () => page.evaluate(() => (window.__gauntlet ? window.__gauntlet.threads() : []));
+  t.pin = async note => page.evaluate(n => {
+    const h = document.querySelector('pin-note-board'); if (!h || !h.shadowRoot) return null;
+    const el = [...h.shadowRoot.querySelectorAll('.pin:not(.draft)')].find(e => new RegExp('^Note ' + n + ' by').test(e.getAttribute('aria-label') || ''));
+    if (!el) return { visible: false, present: false };
+    const r = el.getBoundingClientRect(), cs = getComputedStyle(el), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    const visible = cs.visibility === 'visible' && cs.display !== 'none' && Number(cs.opacity) > 0.05 && cx > -50 && cy > -50 && cx < innerWidth + 50 && cy < innerHeight + 50;
+    const top = visible && cx >= 0 && cy >= 0 && cx < innerWidth && cy < innerHeight ? document.elementFromPoint(cx, cy) === h : null;
+    return { present: true, visible, cx, cy, top };
+  }, note.n);
+  /* where the pin should be: the same spot on the element (scaled with the element when byShare, for a zoomed box) */
+  const spot = async (note, byShare) => {
+    const b = await t.box(note.g); if (!b) return null;
+    return byShare ? { x: b.x + b.width * note.fx, y: b.y + b.height * note.fy } : { x: b.x + note.ox, y: b.y + note.oy };
+  };
+  t.on = async (note, msg, { byShare = false, onTop = false, tol = TOL } = {}) => {
+    const p = await t.pin(note), s = await spot(note, byShare);
+    t.check(p && p.visible, (msg ? msg + ': ' : '') + 'pin ' + note.n + ' (' + note.g + ') is not shown');
+    t.check(s, (msg ? msg + ': ' : '') + 'element ' + note.g + ' is gone, yet pin ' + note.n + ' is shown');
+    const dx = p.cx - note.px - s.x, dy = p.cy - note.py - s.y;
+    t.check(Math.abs(dx) <= tol && Math.abs(dy) <= tol, (msg ? msg + ': ' : '') + 'pin ' + note.n + ' is ' + Math.round(dx) + ',' + Math.round(dy) + 'px off its spot on ' + note.g);
+    if (onTop) t.check(p.top !== false, (msg ? msg + ': ' : '') + 'pin ' + note.n + ' is drawn underneath something');
+  };
+  t.off = async (note, msg) => { const p = await t.pin(note); t.check(!p || !p.visible, (msg ? msg + ': ' : '') + 'pin ' + note.n + ' (' + note.g + ') is shown, and should not be'); };
+  /* shown on its own element, or not shown at all; never on something else */
+  t.onOrOff = async (note, msg) => { const p = await t.pin(note); if (p && p.visible) await t.on(note, msg + ' (shown, so it must be on its own element)'); };
+  t.row = async note => {
+    await t.panel(true);
+    const r = await page.evaluate(id => { const li = document.querySelector('pin-note-board').shadowRoot.querySelector('.scroll li[data-id="' + id + '"]');
+      return li ? { cls: li.className, meta: [...li.querySelectorAll('.txt > .meta')].map(m => m.textContent).join(' '), quote: (li.querySelector('.q') || {}).textContent || '' } : null; }, note.id);
+    return r;
+  };
+  t.openFromList = async note => {
+    await t.calm();
+    await page.evaluate(() => window.__gauntlet && window.__gauntlet.clearEvents());
+    await t.panel(true);
+    const row = page.locator('pin-note-board .scroll li[data-id="' + note.id + '"] .pick');
+    t.check(await row.count(), 'note ' + note.n + ' has no row in the list');
+    await row.click();
+    await t.wait(1800);
+    await page.waitForFunction(() => !!document.querySelector('pin-note-board'), null, { timeout: 8000 }).catch(() => {});
+  };
+  t.opened = async (note, msg, ms = 3000) => {
+    const until = Date.now() + ms; let ok = false;
+    while (Date.now() < until && !ok) {
+      ok = await page.evaluate(id => { const h = document.querySelector('pin-note-board'); const card = h && h.shadowRoot && h.shadowRoot.querySelector('.card.thread');
+        return !!card && (window.__gauntlet.events().some(e => e.type === 'opened' && e.id === id)); }, note.id).catch(() => false);
+      if (!ok) await sleep(150);
+    }
+    t.check(ok, (msg ? msg + ': ' : '') + 'note ' + note.n + ' did not open');
+    /* an open note's pin rides on its card, so it is closed again before anyone asks where the pin is */
+    await t.calm();
+  };
+  t.adrift = () => page.evaluate(() => !!document.querySelector('pin-note-board').shadowRoot.querySelector('.card.thread.adrift'));
+  t.visible = async g => { const b = await t.box(g), vp = page.viewportSize(); return !!b && b.width > 0 && b.y + b.height > 0 && b.y < vp.height && b.x + b.width > 0 && b.x < vp.width; };
+  return t;
+};
+
+(async () => {
+  const servers = { fallback: await start({ port: 0, quiet: true }), nofallback: await start({ port: 0, fallback: false, quiet: true }) };
+  const baseOf = k => 'http://127.0.0.1:' + servers[k].address().port;
+  const browser = await pw.chromium.launch({ channel: 'chrome', headless: !argv.includes('--headed'), args: ['--disable-gpu'] });
+  const results = [];
+  console.log('gauntlet: ' + chosen.length + ' cases x ' + repeat + ' run(s)' + (viewports.length > 1 ? ' x ' + viewports.length + ' sizes' : ''));
+  for (const c of chosen) {
+    const sizes = c.viewport ? [c.viewport] : viewports;
+    for (const vp of sizes) {
+      const runs = [];
+      for (let i = 0; i < repeat; i++) {
+        const ctx = await browser.newContext(Object.assign({ viewport: vp }, c.context || {}));
+        await ctx.addInitScript(() => { window.GAUNTLET_HEADLESS = true; });
+        const page = await ctx.newPage(), errs = [];
+        page.on('pageerror', e => errs.push(String(e)));
+        const t = harness(page, baseOf(c.server || 'fallback'));
+        const began = Date.now();
+        try {
+          await Promise.race([c.run(t), sleep(c.timeout || 60000).then(() => { throw new Miss('timed out'); })]);
+          if (errs.length) throw new Miss('page errors: ' + errs.join(' | '));
+          runs.push({ ok: true, ms: Date.now() - began });
+        } catch (e) {
+          runs.push({ ok: false, ms: Date.now() - began, why: e instanceof Miss ? e.message : 'harness error: ' + (e.stack || e).toString().split('\n').slice(0, 3).join(' ') });
+          /* a picture of the page as the case failed, for whoever reads the report */
+          const shot = path.join(__dirname, 'results', 'shots', c.id.replace(/\//g, '__') + '.png');
+          fs.mkdirSync(path.dirname(shot), { recursive: true }); await page.screenshot({ path: shot }).catch(() => {});
+        } finally { await ctx.close(); }
+      }
+      const passes = runs.filter(r => r.ok).length, got = passes === runs.length ? 'pass' : passes === 0 ? 'fail' : 'flaky';
+      const exp = (EXPECT[c.id] || {}).expect || 'pass';
+      const verdict = got === 'flaky' ? 'FLAKY' : exp === 'pass' ? (got === 'pass' ? 'PASS' : 'REGRESSION') : (got === 'pass' ? 'GAP CLOSED' : 'KNOWN GAP');
+      const why = (runs.find(r => !r.ok) || {}).why || '';
+      results.push({ id: c.id, fixture: c.fixture, title: c.title, viewport: vp.width + 'x' + vp.height, expect: exp, got, verdict, passes, runs: runs.length, why, gap: (EXPECT[c.id] || {}).why || '' });
+      console.log(verdict.padEnd(11), c.id.padEnd(40), vp.width + 'x' + vp.height, why ? '- ' + why : '');
+    }
+  }
+  await browser.close(); for (const s of Object.values(servers)) s.close();
+  const out = path.join(__dirname, 'results'); fs.mkdirSync(out, { recursive: true });
+  const count = v => results.filter(r => r.verdict === v).length;
+  const summary = { at: new Date().toISOString(), repeat, totals: { PASS: count('PASS'), 'KNOWN GAP': count('KNOWN GAP'), REGRESSION: count('REGRESSION'), FLAKY: count('FLAKY'), 'GAP CLOSED': count('GAP CLOSED') }, results };
+  fs.writeFileSync(path.join(out, 'latest.json'), JSON.stringify(summary, null, 2));
+  fs.writeFileSync(path.join(out, 'latest.md'), '# Gauntlet results, ' + summary.at + '\n\n' + Object.entries(summary.totals).map(([k, v]) => k + ': ' + v).join(' · ') + '\n\n| verdict | case | size | detail |\n|---|---|---|---|\n' +
+    results.map(r => '| ' + r.verdict + ' | ' + r.id + ' | ' + r.viewport + ' | ' + (r.why || '').replace(/\|/g, '/') + (r.gap && r.verdict !== 'PASS' ? ' (known: ' + r.gap.replace(/\|/g, '/') + ')' : '') + ' |').join('\n') + '\n');
+  console.log('\n' + Object.entries(summary.totals).map(([k, v]) => k + ' ' + v).join(' · ') + '\nresults: ' + path.join(out, 'latest.md'));
+  process.exit(summary.totals.REGRESSION ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(2); });

@@ -1,0 +1,8 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/tests/gauntlet/fixtures/fixture.css"><base href="/tests/gauntlet/fixtures/base-href/sub/"><title>Base href</title>
+<script src="/tests/gauntlet/kit.js" data-group="base-href"></script></head>
+<body>
+<header class="top"><b>Shop under a sub-path</b><nav><a href="page.html">Sub page (relative link, resolved by &lt;base&gt;)</a></nav></header>
+<main><h1>Base href home</h1><div class="card"><p class="home-copy" data-g="home-copy">This page has a &lt;base href&gt; pointing into sub/. Every relative URL resolves there; the tool must still resolve a note's page against the real address.</p></div></main>
+<script src="/crittable/crittable.js"></script>
+</body></html>

@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/tests/gauntlet/fixtures/fixture.css"><title>Hash SPA</title>
+<script src="/tests/gauntlet/kit.js" data-group="spa-hash"></script></head>
+<body>
+<header class="top"><b>Ledger</b><nav><a href="#/accounts">Accounts</a><a href="#/accounts/9">Account 9</a><a href="#!/reports">Reports (#!)</a><a href="#fine-print">Jump to fine print (plain #)</a></nav></header>
+<main id="view"></main>
+<footer class="card" style="max-width:960px;margin:0 auto"><h2 id="fine-print">Fine print</h2><p class="fine" data-g="fine">This footer is on every route. A plain #fine-print link scrolls here and must not count as a new page.</p></footer>
+<div style="height:1200px"></div>
+<script>
+/* a hash router, like AngularJS, older Vue/Ember apps, or anything served from a host with no fallback */
+(function () {
+  var render = function () {
+    var h = location.hash, v = document.getElementById('view'), m;
+    if (/^#!?\/reports/.test(h)) v.innerHTML = '<h1>Reports</h1><div class="card"><p class="report-total" data-g="report-total">Total this month: 4,210</p></div>';
+    else if ((m = /^#\/accounts\/(\d+)/.exec(h))) v.innerHTML = '<h1>Account ' + m[1] + '</h1><div class="card"><p class="balance" data-g="balance">Balance for account ' + m[1] + ': 120.00</p></div>';
+    else if (/^#\/accounts/.test(h) || !/^#[\/!]/.test(h)) { if (/^#[\/!]/.test(h) || !v.innerHTML) v.innerHTML = '<h1>Accounts</h1><div class="card"><ul>' + [7, 8, 9].map(function (n) { return '<li class="acct" data-g="acct' + n + '"><a href="#/accounts/' + n + '">Account ' + n + '</a></li>'; }).join('') + '</ul></div>'; }
+  };
+  addEventListener('hashchange', render);
+  if (!location.hash) history.replaceState(null, '', '#/accounts');
+  render();
+})();
+</script>
+<script src="/crittable/crittable.js"></script>
+</body></html>

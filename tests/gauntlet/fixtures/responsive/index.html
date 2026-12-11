@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/tests/gauntlet/fixtures/fixture.css"><title>Responsive reflow</title>
+<style>
+.layout{display:grid;grid-template-columns:240px 1fr 280px;gap:16px}
+.mobile-only{display:none}
+@media (max-width:900px){.layout{grid-template-columns:1fr}.aside-right{order:-1}.desktop-only{display:none}.mobile-only{display:block}}
+</style>
+<script src="/tests/gauntlet/kit.js" data-group="responsive"></script></head>
+<body>
+<header class="top"><b>Recipe</b></header>
+<main style="max-width:1200px">
+<div class="layout">
+<nav class="card"><p class="toc" data-g="toc">Contents: ingredients, method, notes</p></nav>
+<article class="card"><h1 class="recipe-title" data-g="title">Lemon tart</h1><p class="method" data-g="method">Blind-bake the case for fifteen minutes, then pour in the filling and bake until just set.</p></article>
+<aside class="card aside-right"><p class="tip" data-g="tip">Tip: use unwaxed lemons. On a phone this box moves above the recipe.</p></aside>
+</div>
+<p class="card desktop-only" data-g="desktop-only">Only shown on wide screens.</p>
+<p class="card mobile-only">Only shown on narrow screens.</p>
+</main>
+<script src="/crittable/crittable.js"></script>
+</body></html>

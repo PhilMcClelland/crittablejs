@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/tests/gauntlet/fixtures/fixture.css"><title>Re-render churn</title>
+<script src="/tests/gauntlet/kit.js" data-group="rerender"></script></head>
+<body>
+<header class="top"><b>Pricing</b><nav><a href="#build=1">Build 1</a><a href="#build=2">Build 2 (a new deploy: new class hashes and ids)</a></nav><label><input type="checkbox" id="pause"> pause re-renders</label></header>
+<div id="app"></div>
+<script>
+/* What a framework app's DOM looks like to the tool:
+   - every 2 seconds the whole view is thrown away and rebuilt (a state change high up the tree);
+   - class names are CSS-in-JS / CSS-module hashes (css-1q2w3e, sc-AxjAm, Card_title__x7Yk2), and a new deploy (#build=2; a plain hash, so it is still the same page to the tool)
+     changes every hash;
+   - ids are generated (React useId ":r3:", headlessui-menu-button-7, a uuid), different on each load. */
+(function () {
+  var build = (/build=(\d+)/.exec(location.hash) || [0, '1'])[1], n = 0;
+  addEventListener('hashchange', function () { location.reload(); });
+  var hash = function (s) { var h = 5381; s = s + build; for (var i = 0; i < s.length; i++) h = (h * 33 + s.charCodeAt(i)) >>> 0; return h.toString(36).slice(0, 6); };
+  var uuid = function () { return 'xxxxxxxx-xxxx-4xxx'.replace(/x/g, function () { return (Math.random() * 16 | 0).toString(16); }); };
+  var seed = Math.floor(Math.random() * 90) + 3;
+  var plans = [['Hobby', 0], ['Pro', 12], ['Team', 40]];
+  var render = function () {
+    n++;
+    document.getElementById('app').innerHTML = '<main class="css-' + hash('main') + '"><h1 class="sc-' + hash('h1') + '">Pick a plan</h1><div class="grid">' +
+      plans.map(function (p, i) { return '<section class="Card_card__' + hash('card' + i) + ' card" id=":r' + (seed + i) + ':">' +
+        '<h2 class="Card_title__' + hash('t') + '" data-g="title-' + p[0].toLowerCase() + '">' + p[0] + '</h2>' +
+        '<p class="css-' + hash('price' + i) + '" data-g="price-' + p[0].toLowerCase() + '">$' + p[1] + ' / month</p>' +
+        '<button id="headlessui-menu-button-' + (seed + i) + '" class="Button_primary__' + hash('b') + '" data-g="cta-' + p[0].toLowerCase() + '">Start with ' + p[0] + '</button>' +
+        '<p class="css-' + hash('meta') + '" id="' + uuid() + '">Rendered ' + n + ' times</p></section>'; }).join('') + '</div></main>';
+  };
+  render(); setInterval(function () { if (!document.getElementById('pause').checked) render(); }, 2000);
+})();
+</script>
+<script src="/crittable/crittable.js"></script>
+</body></html>

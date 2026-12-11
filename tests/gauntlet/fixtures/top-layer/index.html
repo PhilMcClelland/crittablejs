@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/tests/gauntlet/fixtures/fixture.css"><title>Dialogs and popovers</title>
+<style>
+dialog{border:0;border-radius:12px;padding:0;width:min(520px,90vw)}
+dialog::backdrop{background:rgba(0,0,0,.4)}
+.dlg-body{max-height:60vh;overflow:auto;padding:20px}
+[popover]{border:1px solid #ddd;border-radius:10px;padding:14px;width:260px}
+.fake-modal{position:fixed;inset:0;background:rgba(0,0,0,.4);display:none;place-items:center;z-index:50}
+.fake-modal.open{display:grid}
+.fake-modal .panel{background:#fff;border-radius:12px;padding:20px;width:420px}
+</style>
+<script src="/tests/gauntlet/kit.js" data-group="top-layer"></script></head>
+<body>
+<header class="top"><b>Dialogs</b></header>
+<main>
+<div class="card"><button class="open-dialog" data-g="open-dialog">Open terms (showModal)</button> <button class="open-popover" popovertarget="pop" data-g="open-popover">Open popover</button> <button class="open-fake" data-g="open-fake">Open div modal (z-index)</button></div>
+<p class="behind" data-g="behind">This text sits behind every overlay. With an overlay open, a pin on it must not float above the overlay.</p>
+</main>
+<dialog id="terms"><div class="dlg-body"><h2>Terms</h2><p>Clause 1: ordinary terms.</p>
+<p>Clause 2: ordinary terms.</p>
+<p>Clause 3: ordinary terms.</p>
+<p>Clause 4: ordinary terms.</p>
+<p>Clause 5: ordinary terms.</p>
+<p>Clause 6: ordinary terms.</p>
+<p>Clause 7: ordinary terms.</p>
+<p>Clause 8: ordinary terms.</p>
+<p>Clause 9: ordinary terms.</p>
+<p>Clause 10: ordinary terms.</p>
+<p>Clause 11: ordinary terms.</p>
+<p>Clause 12: ordinary terms.</p>
+<p>Clause 13: ordinary terms.</p>
+<p>Clause 14: ordinary terms.</p>
+<p>Clause 15: ordinary terms.</p>
+<p>Clause 16: ordinary terms.</p>
+<p>Clause 17: ordinary terms.</p>
+<p>Clause 18: ordinary terms.</p>
+<p>Clause 19: ordinary terms.</p>
+<p class="clause-20" data-g="dialog-deep">Clause 20: this clause is far down the dialog body, which scrolls by itself.</p>
+<p>Clause 21: ordinary terms.</p>
+<p>Clause 22: ordinary terms.</p>
+<p>Clause 23: ordinary terms.</p>
+<p>Clause 24: ordinary terms.</p>
+<p>Clause 25: ordinary terms.</p><button class="close-dialog" onclick="this.closest('dialog').close()">Close</button></div></dialog>
+<div id="pop" popover><p class="pop-copy" data-g="popover">A popover in the top layer.</p></div>
+<div class="fake-modal" id="fake" role="dialog" aria-modal="true"><div class="panel"><p class="fake-copy" data-g="fake-modal">A modal built from a div with a high z-index, the most common kind.</p><button onclick="document.getElementById('fake').classList.remove('open')">Close</button></div></div>
+<script>
+document.querySelector('.open-dialog').onclick = function () { document.getElementById('terms').showModal(); };
+document.querySelector('.open-fake').onclick = function () { document.getElementById('fake').classList.add('open'); };
+</script>
+<script src="/crittable/crittable.js"></script>
+</body></html>

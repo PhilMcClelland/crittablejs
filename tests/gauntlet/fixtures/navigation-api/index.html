@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/tests/gauntlet/fixtures/fixture.css"><title>Navigation API router</title>
+<script src="/tests/gauntlet/kit.js" data-group="navigation-api"></script></head>
+<body>
+<header class="top"><b>Studio</b><nav><a href="?room=a">Room A</a><a href="?room=b">Room B</a></nav></header>
+<main id="view"></main>
+<script>
+/* the Navigation API (navigation.addEventListener('navigate') + event.intercept()): plain links change the address with no
+   reload, and history.pushState is never called. Chrome and Edge have it; elsewhere the links are ordinary page loads. */
+(function () {
+  var render = function () {
+    var r = new URLSearchParams(location.search).get('room') || 'a';
+    document.getElementById('view').innerHTML = '<h1>Room ' + r.toUpperCase() + '</h1><div class="card"><p class="room-note" data-g="room-note">Whiteboard in room ' + r.toUpperCase() + '</p></div>';
+  };
+  if (window.navigation) navigation.addEventListener('navigate', function (e) {
+    var u = new URL(e.destination.url);
+    if (!e.canIntercept || u.pathname !== location.pathname) return;
+    e.intercept({ handler: function () { render(); } });
+  });
+  render();
+})();
+</script>
+<script src="/crittable/crittable.js"></script>
+</body></html>

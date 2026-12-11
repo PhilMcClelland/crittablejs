@@ -1,0 +1,385 @@
+// The gauntlet's cases. Each one: an id (<fixture>/<what>), the fixture it uses, a title saying what must hold, and run(t),
+// which drives the page through the harness in run.js. Expected outcomes (pass, or a known gap and why) are in
+// expectations.json, not here, so a case states what should be true whether or not the tool manages it yet.
+'use strict';
+const F = '/tests/gauntlet/fixtures/';
+const C = [];
+const add = (id, title, run, more) => C.push(Object.assign({ id, fixture: id.split('/')[0], title, run }, more || {}));
+
+/* ---------- routing ---------- */
+add('mpa/index-equivalence', 'a note made at /mpa/ shows at /mpa/index.html', async t => {
+  await t.go(F + 'mpa/'); const n = await t.place('plan');
+  await t.go(F + 'mpa/index.html'); await t.on(n);
+});
+add('mpa/pretty-url', 'a note made at about.html shows at the pretty address /about, which hosts serve as the same page', async t => {
+  await t.go(F + 'mpa/about.html'); const n = await t.place('mission');
+  await t.go(F + 'mpa/about'); await t.on(n);
+});
+add('mpa/query-pages-separate', 'item.html?id=7 and ?id=8 are different pages: a note on one is not on the other', async t => {
+  await t.go(F + 'mpa/item.html?id=7'); const n = await t.place('price');
+  await t.go(F + 'mpa/item.html?id=8'); await t.off(n, 'on item 8');
+  const r = await t.row(n); t.check(r && /other/.test(r.cls), 'its row should say it lives on another page');
+  await t.go(F + 'mpa/item.html?id=7'); await t.on(n, 'back on item 7');
+});
+add('mpa/tracking-params', 'a note on ?id=7 shows when the page is opened from a link carrying utm_source', async t => {
+  await t.go(F + 'mpa/item.html?id=7'); const n = await t.place('price');
+  await t.go(F + 'mpa/item.html?id=7&utm_source=newsletter'); await t.on(n);
+});
+add('mpa/jump-cross-page', 'opening a note from the list on another page loads that page and opens the note on its pin', async t => {
+  await t.go(F + 'mpa/about.html'); const n = await t.place('mission');
+  await t.go(F + 'mpa/'); await t.openFromList(n);
+  t.check(/about\.html$/.test(t.url()), 'should be on about.html, is on ' + t.url());
+  await t.opened(n); await t.on(n);
+});
+add('mpa/back-forward', 'after following a link and pressing Back (bfcache), the note is on its spot', async t => {
+  await t.go(F + 'mpa/'); const n = await t.place('lede');
+  await t.page.click('header a[href$="about.html"]'); await t.wait(900);
+  await t.page.goBack(); await t.wait(1200); await t.on(n, 'after Back');
+  await t.page.goForward(); await t.wait(900); await t.off(n, 'after Forward to about');
+});
+
+add('spa-history/route-switch', 'pushState routes: a note shows only on its route, and again on return', async t => {
+  await t.go(F + 'spa-history/app/item/42'); const n = await t.place('subject');
+  await t.page.click('header a[href$="/inbox"]'); await t.wait(600); await t.off(n, 'on /inbox');
+  await t.page.click('header a[href$="/item/42"]'); await t.wait(800); await t.on(n, 'back on /item/42');
+  await t.page.goBack(); await t.wait(600); await t.off(n, 'Back to /inbox');
+});
+add('spa-history/deep-reload', 'reloading a deep pushState route (host fallback on) keeps the note', async t => {
+  await t.go(F + 'spa-history/app/item/42'); const n = await t.place('body');
+  await t.reload(); await t.on(n);
+});
+add('spa-history/jump-cross-route', 'opening a note from the list on another route goes there and opens it', async t => {
+  await t.go(F + 'spa-history/app/settings'); const n = await t.place('setting');
+  await t.page.click('header a[href$="/inbox"]'); await t.wait(600);
+  await t.openFromList(n); t.check(/\/settings$/.test(t.url()), 'should be on /settings, is on ' + t.url());
+  await t.opened(n); await t.on(n);
+});
+add('spa-history/jump-no-fallback', 'the same, on a host with no SPA fallback (GitHub Pages, S3): the jump must not land on a 404', async t => {
+  await t.go(F + 'spa-history/'); await t.page.click('header a[href$="/settings"]'); await t.wait(600);
+  const n = await t.place('setting');
+  await t.page.click('header a[href$="/inbox"]'); await t.wait(600);
+  await t.openFromList(n);
+  t.check(!(await t.page.title()).includes('404') && !(await t.page.content()).includes('404 not found'), 'the jump loaded ' + t.url() + ', which the host answers with 404');
+  await t.opened(n);
+}, { server: 'nofallback' });
+
+add('spa-hash/route-switch', 'hash routes (#/accounts/9): a note shows only on its route', async t => {
+  await t.go(F + 'spa-hash/#/accounts/9'); const n = await t.place('balance');
+  await t.page.click('header a[href="#/accounts"]'); await t.wait(600); await t.off(n, 'on #/accounts');
+  await t.page.click('header a[href="#/accounts/9"]'); await t.wait(800); await t.on(n, 'back on #/accounts/9');
+});
+add('spa-hash/hashbang', 'a #!/ route counts as a page and survives a reload', async t => {
+  await t.go(F + 'spa-hash/#!/reports'); const n = await t.place('report-total');
+  await t.reload(); await t.on(n);
+});
+add('spa-hash/plain-anchor-not-route', 'clicking a plain #section link on a hash-routed page does not hide the notes of the route you are on', async t => {
+  await t.go(F + 'spa-hash/#/accounts'); const n = await t.place('fine');
+  await t.page.click('header a[href="#fine-print"]'); await t.wait(800); await t.on(n, 'after the #fine-print link');
+});
+add('spa-hash/jump-cross-route', 'opening a note from the list on another hash route goes there and opens it', async t => {
+  await t.go(F + 'spa-hash/#/accounts/9'); const n = await t.place('balance');
+  await t.page.click('header a[href="#/accounts"]'); await t.wait(600);
+  await t.openFromList(n); t.check(/#\/accounts\/9$/.test(t.url()), 'should be on #/accounts/9, is on ' + t.url());
+  await t.opened(n); await t.on(n);
+});
+
+add('spa-query/route-switch', 'query routes via pushState (?view=detail&id=3): a note shows only on its route', async t => {
+  await t.go(F + 'spa-query/?view=detail&id=3'); const n = await t.place('desc');
+  await t.page.click('header a[href="?view=list"]'); await t.wait(600); await t.off(n, 'on the list');
+  await t.page.click('header a[href="?view=detail&id=3"]'); await t.wait(800); await t.on(n, 'back on detail 3');
+});
+add('spa-query/param-order', 'the same query in another order (?id=3&view=detail) is the same page', async t => {
+  await t.go(F + 'spa-query/?view=detail&id=3'); const n = await t.place('desc');
+  await t.page.click('header a[href="?id=3&view=detail"]'); await t.wait(800); await t.on(n);
+});
+add('spa-query/tracking-params', 'utm_source and fbclid on a query route do not hide its notes', async t => {
+  await t.go(F + 'spa-query/?view=detail&id=3'); const n = await t.place('buy');
+  await t.go(F + 'spa-query/?view=detail&id=3&utm_source=mail&fbclid=abc'); await t.on(n);
+});
+add('spa-query/jump-cross-route', 'opening a note from the list on another query route goes there and opens it', async t => {
+  await t.go(F + 'spa-query/?view=detail&id=3'); const n = await t.place('desc');
+  await t.page.click('header a[href="?view=list"]'); await t.wait(600);
+  await t.openFromList(n); t.check(/view=detail&id=3$/.test(t.url()), 'should be on detail 3, is on ' + t.url());
+  await t.opened(n); await t.on(n);
+});
+
+add('early-router/route-switch', 'a router holding its own pushState (taken before the tool loaded) still changes which notes show', async t => {
+  await t.go(F + 'early-router/?tab=todo'); const a = await t.place('todo-item');
+  await t.page.click('header a[href="?tab=done"]'); await t.wait(800); await t.off(a, 'the to-do note on the Done tab');
+  const b = await t.place('done-item');
+  t.check(/tab=done$/.test(b.route), 'the note made on the Done tab was filed under ' + b.route);
+  await t.page.click('header a[href="?tab=todo"]'); await t.wait(800); await t.on(a, 'the to-do note back on To do'); await t.off(b, 'the done note on To do');
+});
+add('navigation-api/route-switch', 'a Navigation API router (navigate + intercept, no pushState) changes which notes show', async t => {
+  await t.go(F + 'navigation-api/?room=a'); const a = await t.place('room-note');
+  await t.page.click('header a[href="?room=b"]'); await t.wait(800);
+  t.check(/room=b/.test(t.url()), 'the address did not change'); await t.off(a, 'room A\'s note in room B');
+  const b = await t.place('room-note'); t.check(/room=b$/.test(b.route), 'the note made in room B was filed under ' + b.route);
+});
+add('base-href/jump-cross-page', 'with <base href> set, opening a note from another page goes to the right address', async t => {
+  await t.go(F + 'base-href/sub/page.html'); const n = await t.place('sub-copy');
+  await t.go(F + 'base-href/'); await t.openFromList(n);
+  t.check(/base-href\/sub\/page\.html$/.test(t.url()), 'should be on sub/page.html, is on ' + t.url());
+  await t.opened(n); await t.on(n);
+});
+
+/* ---------- scrolling ---------- */
+add('long-doc/scroll-track', 'window scroll: pins stay on their spots at every scroll position', async t => {
+  await t.go(F + 'long-doc/'); const a = await t.place('top'); const b = await t.place('middle');
+  for (const y of [0, 900, 2500, 'max']) {
+    await t.scrollWin(y);
+    for (const n of [a, b]) if (await t.visible(n.g)) await t.on(n, 'at scroll ' + y); else await t.off(n, 'scrolled away at ' + y);
+  }
+});
+add('long-doc/reload-scrolled', 'reloading half way down (the browser restores the scroll) keeps the pin on its spot', async t => {
+  await t.go(F + 'long-doc/'); const n = await t.place('middle');
+  await t.reload(); await t.on(n);
+});
+add('long-doc/jump-far', 'opening a far-down note from the list at the top of the page scrolls to it and opens it', async t => {
+  await t.go(F + 'long-doc/'); const n = await t.place('bottom'); await t.scrollWin(0);
+  await t.openFromList(n); await t.opened(n); t.check(await t.visible('bottom'), 'the paragraph was not brought into view'); await t.on(n);
+});
+add('long-doc/text-selection', 'a note on selected words keeps the words, and its pin, across a reload', async t => {
+  await t.go(F + 'long-doc/'); const n = await t.place('select', { select: [0.05, 0.4] });
+  t.check(n.anchor && n.anchor.sel && n.anchor.sel.text, 'the note did not keep the selected words');
+  await t.reload(); await t.on(n); const r = await t.row(n); t.check(r && r.quote.trim(), 'the row does not quote the words');
+});
+
+add('app-shell/inner-scroll-track', 'only <main> scrolls (body is overflow:hidden): pins follow the pane', async t => {
+  await t.go(F + 'app-shell/'); const a = await t.place('metric'); const b = await t.place('deep');
+  for (const y of [0, 300, 1200, 'max']) {
+    await t.scrollEl('scroller', y);
+    for (const n of [a, b]) if (await t.visible(n.g)) { const box = await t.box(n.g); if (box.y > 70) await t.on(n, 'pane at ' + y); } else await t.off(n, 'pane at ' + y);
+  }
+});
+add('app-shell/clipped-by-pane', 'a pin whose element has scrolled up out of the pane does not float over the header', async t => {
+  await t.go(F + 'app-shell/'); const n = await t.place('metric', { fy: 0.3 });
+  await t.scrollEl('scroller', 70); await t.off(n, 'element scrolled under the pane\'s top edge');
+});
+add('app-shell/jump-deep', 'opening a note far down the pane scrolls the pane to it', async t => {
+  await t.go(F + 'app-shell/'); const n = await t.place('deep'); await t.scrollEl('scroller', 0);
+  await t.openFromList(n); await t.opened(n); t.check(await t.visible('deep'), 'the pane was not scrolled to the card'); await t.on(n);
+});
+
+add('nested/carousel', 'horizontal carousel: a pin on slide 7 hides when the carousel scrolls it out, and returns', async t => {
+  await t.go(F + 'nested/'); await t.scrollEl('carousel', null, 1800); const n = await t.place('slide7');
+  await t.scrollEl('carousel', null, 0); await t.off(n, 'slide 7 scrolled out of the carousel');
+  await t.scrollEl('carousel', null, 1800); await t.on(n, 'slide 7 back');
+});
+add('nested/sticky-table', 'wide table: a cell pin hides under the sticky header and sticky first column', async t => {
+  await t.go(F + 'nested/'); await t.into('table-wrap'); const n = await t.place('cell');
+  const b = await t.box('cell'), w = await t.box('table-wrap');
+  await t.page.evaluate(([dy]) => { document.querySelector('[data-g="table-wrap"]').scrollTop += dy; }, [b.y - w.y - 10]); await t.wait(300);
+  await t.off(n, 'cell under the sticky header');
+});
+add('nested/jump-cell', 'opening a cell note from the list scrolls the table both ways to it', async t => {
+  await t.go(F + 'nested/'); await t.into('table-wrap'); const n = await t.place('cell');
+  await t.scrollEl('table-wrap', 0, 0); await t.scrollWin(0);
+  await t.openFromList(n); await t.opened(n); await t.on(n);
+});
+
+add('sticky-fixed/under-sticky-header', 'a pin on text that scrolled under a sticky header is hidden, not drawn over the header', async t => {
+  await t.go(F + 'sticky-fixed/'); const n = await t.place('under-header', { fy: 0.3 });
+  const b = await t.box('under-header'); await t.page.evaluate(d => scrollBy(0, d), b.y - 20); await t.wait(400);
+  await t.off(n, 'under the sticky header');
+}, { viewport: { width: 1280, height: 800 } });
+add('sticky-fixed/fixed-rail', 'a pin on a fixed rail stays put while the page scrolls', async t => {
+  await t.go(F + 'sticky-fixed/'); const n = await t.place('rail');
+  for (const y of [400, 1600, 'max']) { await t.scrollWin(y); await t.on(n, 'at scroll ' + y); }
+}, { viewport: { width: 1280, height: 800 } });
+add('sticky-fixed/scroll-stage', 'scroll-driven stage: a note on scene 3 hides at the top, and opening it scrolls back to scene 3', async t => {
+  await t.go(F + 'sticky-fixed/'); await t.scrollWin('max'); const n = await t.place('scene3');
+  await t.scrollWin(0); await t.off(n, 'scene 1 showing');
+  await t.openFromList(n); await t.opened(n); t.check(await t.visible('scene3'), 'scene 3 was not brought back'); await t.on(n);
+}, { viewport: { width: 1280, height: 800 } });
+
+/* ---------- panelling ---------- */
+add('tabs/reveal-tab', 'tabs that answer crittable:reveal: opening a note on a hidden tab switches to it', async t => {
+  await t.go(F + 'tabs/'); await t.page.click('#tabs-polite [data-for="t-billing"]'); const n = await t.place('polite-tab');
+  await t.page.click('#tabs-polite [data-for="t-general"]'); await t.wait(400); await t.off(n, 'tab hidden');
+  await t.openFromList(n); await t.opened(n); await t.on(n);
+});
+add('tabs/plain-tab', 'tabs that know nothing of the tool: the note still opens (as a dialog) and its row says hidden', async t => {
+  await t.go(F + 'tabs/'); await t.page.click('#tabs-plain [data-for="p-security"]'); const n = await t.place('plain-tab');
+  await t.page.click('#tabs-plain [data-for="p-profile"]'); await t.wait(400); await t.off(n);
+  await t.openFromList(n); await t.opened(n);
+});
+add('tabs/details', 'a note inside a closed <details> opens it when the note is opened from the list', async t => {
+  await t.go(F + 'tabs/'); await t.page.click('details.faq summary >> nth=0'); await t.wait(200); const n = await t.place('details');
+  await t.page.click('details.faq summary >> nth=0'); await t.wait(300); await t.off(n, 'details closed');
+  await t.openFromList(n); await t.opened(n); await t.on(n, 'details should be open again');
+});
+add('tabs/until-found', 'hidden="until-found": opening the note reveals the text', async t => {
+  await t.go(F + 'tabs/'); await t.page.click('.expander'); await t.wait(200); const n = await t.place('until-found');
+  await t.page.evaluate(() => document.getElementById('more').setAttribute('hidden', 'until-found')); await t.wait(300); await t.off(n);
+  await t.openFromList(n); await t.opened(n); await t.on(n);
+});
+
+add('split/resize', 'dragging a split pane reflows the editor and preview: pins follow', async t => {
+  await t.go(F + 'split/'); const a = await t.place('preview'); const b = await t.place('editor-hint');
+  await t.page.evaluate(() => window.__setPreview(200)); await t.wait(400); await t.on(a, 'narrow preview'); await t.on(b, 'wide editor');
+  await t.page.evaluate(() => window.__setPreview(560)); await t.wait(400); await t.on(a, 'wide preview'); await t.on(b, 'narrow editor');
+});
+add('split/collapse', 'collapsing the sidebar hides its pins; expanding brings them back', async t => {
+  await t.go(F + 'split/'); const n = await t.place('file');
+  await t.click('toggle-tree'); await t.wait(300); await t.off(n, 'collapsed');
+  await t.click('toggle-tree'); await t.wait(300); await t.on(n, 'expanded');
+});
+add('split/drawer', 'a pin in a slide-in drawer hides when the drawer slides out, and returns', async t => {
+  await t.go(F + 'split/'); await t.click('open-drawer'); const n = await t.place('drawer');
+  await t.click('close-drawer'); await t.wait(300); await t.off(n, 'drawer closed');
+  await t.click('open-drawer'); await t.wait(300); await t.on(n, 'drawer open');
+});
+
+add('top-layer/behind-overlay', 'a pin on the page is not drawn over a modal that covers it (div modal, then <dialog>)', async t => {
+  await t.go(F + 'top-layer/'); const n = await t.place('behind');
+  await t.click('open-fake'); await t.off(n, 'div modal open');
+  await t.page.keyboard.press('Escape'); await t.page.evaluate(() => document.getElementById('fake').classList.remove('open'));
+  await t.page.evaluate(() => document.getElementById('terms').showModal()); await t.wait(400);
+  const p = await t.pin(n); t.check(!(p && p.visible && p.top), 'pin is drawn over the <dialog>');
+});
+add('top-layer/dialog-scroll', 'a note inside a showModal() dialog: the pin is visible above the dialog and follows its scroll', async t => {
+  await t.go(F + 'top-layer/'); await t.click('open-dialog'); await t.into('dialog-deep');
+  const n = await t.place('dialog-deep');
+  await t.on(n, 'just placed', { onTop: true });
+  await t.page.evaluate(() => { document.querySelector('.dlg-body').scrollTop -= 60; }); await t.wait(300); await t.on(n, 'dialog scrolled', { onTop: true });
+});
+add('top-layer/popover', 'a note inside a popover is visible above it', async t => {
+  await t.go(F + 'top-layer/'); await t.click('open-popover'); const n = await t.place('popover'); await t.on(n, '', { onTop: true });
+});
+
+add('transform/zoom-pan', 'a zoomable, pannable canvas (transform: scale): the pin stays on the same spot of the sticky note', async t => {
+  await t.go(F + 'transform/'); const n = await t.place('board-note', { fx: 0.8, fy: 0.8 });
+  await t.page.evaluate(() => window.__board.set(1.5, 0)); await t.wait(400); await t.on(n, 'zoomed to 150%', { byShare: true });
+  await t.page.evaluate(() => window.__board.set(0.75, -60)); await t.wait(400); await t.on(n, 'zoomed out and panned', { byShare: true });
+});
+add('transform/fixed-in-transform', 'position:fixed inside a transformed box scrolls with the page; opening its note scrolls to it', async t => {
+  await t.go(F + 'transform/'); const n = await t.place('fixed-in-transform');
+  await t.scrollWin(250); await t.on(n, 'scrolled 250');
+  await t.scrollWin('max'); await t.openFromList(n); await t.opened(n); t.check(await t.visible('fixed-in-transform'), 'the badge was not brought into view'); await t.on(n);
+});
+add('transform/css-zoom', 'an element under CSS zoom keeps its pin across a reload', async t => {
+  await t.go(F + 'transform/'); const n = await t.place('zoomed'); await t.reload(); await t.on(n);
+});
+
+add('responsive/reflow', 'notes made at desktop width stay on their elements when the layout stacks at phone width', async t => {
+  await t.go(F + 'responsive/'); const a = await t.place('tip'); const b = await t.place('method', { fx: 0.1 });
+  await t.resize(700, 900); await t.on(a, 'stacked: tip'); await t.on(b, 'stacked: method', { byShare: false });
+  await t.resize(1280, 800); await t.on(a, 'wide again');
+}, { viewport: { width: 1280, height: 800 } });
+add('responsive/hidden-at-breakpoint', 'an element hidden at a breakpoint hides its pin, and its row says so', async t => {
+  await t.go(F + 'responsive/'); const n = await t.place('desktop-only');
+  await t.resize(700, 900); await t.off(n);
+  await t.resize(1280, 800); await t.wait(1500); await t.on(n, 'wide again, after 2s');
+}, { viewport: { width: 1280, height: 800 } });
+
+/* ---------- DOM churn ---------- */
+add('rerender/survives-rerender', 'the view is rebuilt every 2s: pins stay on their elements', async t => {
+  await t.go(F + 'rerender/'); const a = await t.place('cta-pro'); const b = await t.place('price-team');
+  await t.wait(4500); await t.on(a, 'after re-renders'); await t.on(b, 'after re-renders');
+});
+add('rerender/new-deploy', 'after a deploy changes every CSS-in-JS hash and generated id, pins find their elements', async t => {
+  await t.go(F + 'rerender/#build=1'); const a = await t.place('title-team'); const b = await t.place('price-hobby');
+  await t.page.evaluate(() => { location.hash = 'build=2'; }); await t.wait(1500);
+  await t.onOrOff(a, 'team title'); await t.onOrOff(b, 'hobby price'); await t.on(a, 'team title'); await t.on(b, 'hobby price');
+});
+add('rerender/generated-ids', 'buttons with generated ids (headlessui-menu-button-N, new each load): pin follows across reload', async t => {
+  await t.go(F + 'rerender/'); const n = await t.place('cta-hobby');
+  await t.reload(); await t.wait(500); await t.onOrOff(n, 'after reload'); await t.on(n, 'after reload');
+});
+
+add('reorder/insert-above', 'rows added above: a pin stays on its own row or says it is lost, never on a neighbour', async t => {
+  await t.go(F + 'reorder/'); const n = await t.place('task:Book the dentist');
+  await t.click('add-top'); await t.click('add-top'); await t.onOrOff(n, 'after two inserts'); await t.on(n, 'after two inserts');
+});
+add('reorder/sort', 'sorting the list: a pin follows its row', async t => {
+  await t.go(F + 'reorder/'); const n = await t.place('task:Pay the electricity bill');
+  await t.click('sort'); await t.onOrOff(n, 'after sort'); await t.on(n, 'after sort');
+});
+add('reorder/duplicate-buttons', 'identical "Delete" buttons: a pin on one row\'s button stays on that row\'s button', async t => {
+  await t.go(F + 'reorder/'); const n = await t.place('del:Book the dentist');
+  await t.click('add-top'); await t.onOrOff(n, 'after an insert'); await t.on(n, 'after an insert');
+});
+add('reorder/removed', 'when its row is removed, the pin is not shown on the row that took its place', async t => {
+  await t.go(F + 'reorder/'); const n = await t.place('task:Water the plants');
+  await t.click('remove-first'); await t.wait(500); await t.off(n, 'row removed');
+  const r = await t.row(n); t.check(r && /lost/.test(r.cls), 'its row should say it cannot be located');
+});
+
+add('virtual/scroll-away-back', 'virtualised list: a pin hides when its row is unmounted and returns on the re-created row', async t => {
+  await t.go(F + 'virtual/'); const n = await t.place('p5');
+  await t.page.evaluate(() => { const b = document.getElementById('polite'); b.scrollTop = 4000; b.dispatchEvent(new Event('scroll')); }); await t.wait(500); await t.off(n, 'row unmounted');
+  await t.page.evaluate(() => { const b = document.getElementById('polite'); b.scrollTop = 0; b.dispatchEvent(new Event('scroll')); }); await t.wait(1200); await t.on(n, 'row back');
+});
+add('virtual/reused-rows', 'a small scroll re-creates every row: the pin stays on customer 8, not on whatever row now sits in its slot', async t => {
+  await t.go(F + 'virtual/'); const n = await t.place('p8');
+  await t.page.evaluate(() => { const b = document.getElementById('polite'); b.scrollTop = 200; b.dispatchEvent(new Event('scroll')); }); await t.wait(800);
+  await t.onOrOff(n, 'after a 5-row scroll'); await t.on(n, 'after a 5-row scroll');
+});
+add('virtual/jump-unmounted', 'opening a note whose row is not rendered asks the page (crittable:reveal), which scrolls it back', async t => {
+  await t.go(F + 'virtual/'); const n = await t.place('p6');
+  await t.page.evaluate(() => { const b = document.getElementById('polite'); b.scrollTop = 60000; b.dispatchEvent(new Event('scroll')); }); await t.wait(500);
+  await t.openFromList(n); await t.opened(n); await t.on(n);
+});
+
+add('late/live-text', 'a pin on a ticking clock stays put while its text changes every second', async t => {
+  await t.go(F + 'late/'); const n = await t.place('clock'); await t.wait(3200); await t.on(n);
+});
+add('late/split-text', 'selected words that the page rewrites as separate text nodes keep their pin', async t => {
+  await t.go(F + 'late/'); const n = await t.place('split', { select: [0.05, 0.35] }); await t.wait(3500); await t.on(n);
+  const r = await t.row(n); t.check(r && r.quote.trim(), 'the row lost its quote');
+});
+add('late/hydration', 'content that arrives 1.5s after load: its pin appears soon after the content does', async t => {
+  await t.go(F + 'late/'); await t.el('hero').waitFor(); const n = await t.place('hero');
+  await t.reload(); await t.el('hero').waitFor({ timeout: 5000 }); await t.wait(1500); await t.on(n, 'within 1.5s of arriving');
+});
+add('late/slow-content', 'content that arrives 8s after load (past the first six looks): its pin still appears within 3s of it', async t => {
+  await t.go(F + 'late/'); await t.el('recommendation').waitFor({ timeout: 12000 }); const n = await t.place('recommendation');
+  await t.reload(); await t.el('recommendation').waitFor({ timeout: 12000 }); await t.wait(3000); await t.on(n, 'within 3s of arriving');
+}, { timeout: 90000 });
+add('late/infinite-scroll', 'a note on post 25 (loaded by scrolling): after a reload, scrolling down loads it and the pin returns', async t => {
+  await t.go(F + 'late/'); await t.scrollWin('max'); await t.wait(500); await t.scrollWin('max'); await t.wait(500);
+  const n = await t.place('post25');
+  await t.page.evaluate(() => scrollTo(0, 0)); await t.reload(); await t.scrollWin(0);
+  for (let i = 0; i < 4; i++) { await t.scrollWin('max'); await t.wait(400); }
+  await t.into('post25'); await t.wait(1200); await t.on(n);
+});
+
+/* ---------- roots the page's selectors cannot reach ---------- */
+add('shadow/inside-component', 'a note on a button inside an open shadow root stays on that button across reload and reorder', async t => {
+  await t.go(F + 'shadow/');
+  const b = await t.page.locator('product-card >> nth=0').locator('button').boundingBox();
+  await t.page.evaluate(() => document.querySelector('product-card').setAttribute('data-g', 'shoe-card'));
+  const n = await t.place('shoe-card', { fx: (b.x + b.width / 2 - (await t.box('shoe-card')).x) / (await t.box('shoe-card')).width, fy: 0.5 });
+  await t.page.evaluate(() => { const c = document.createElement('product-card'); c.setAttribute('name', 'Wool socks'); c.setAttribute('price', '12'); document.querySelector('main').insertBefore(c, document.querySelector('product-card')); }); await t.wait(600);
+  await t.on(n, 'after a card was inserted before it');
+});
+add('shadow/anchor-depth', 'the note is anchored to the element inside the shadow root, not just its host', async t => {
+  await t.go(F + 'shadow/'); await t.page.evaluate(() => document.querySelector('product-card').setAttribute('data-g', 'shoe-card'));
+  const b = await t.page.locator('product-card >> nth=0').locator('button').boundingBox(), h = await t.box('shoe-card');
+  const n = await t.place('shoe-card', { fx: (b.x + b.width / 2 - h.x) / h.width, fy: 0.5 });
+  t.check(!/product-card\s*$|product-card:nth-of-type\(\d\)\s*$/.test(n.anchor.v), 'anchored to the host only (' + n.anchor.v + ')');
+});
+add('iframe/inside-frame', 'a note can be placed on text inside a same-origin iframe', async t => {
+  await t.go(F + 'iframe/'); await t.wait(500);
+  const before = (await t.threads()).length;
+  await t.page.keyboard.press('c'); await t.wait(200); await t.panel(false);
+  const fb = await t.box('frame'); await t.page.mouse.click(fb.x + 60, fb.y + 90); await t.wait(500);
+  await t.page.keyboard.type('note inside the frame'); await t.page.keyboard.press('Enter'); await t.wait(800);
+  const after = await t.threads(); t.check(after.length > before, 'clicking inside the frame made no note');
+  t.check(after.some(th => th.anchor && !/iframe/.test(th.anchor.v)), 'the note was anchored to the <iframe> element, not to the text inside it');
+});
+
+/* ---------- visuals ---------- */
+add('visuals/svg-bar', 'a note on one bar of an SVG chart stays on the bar when the chart resizes', async t => {
+  await t.go(F + 'visuals/'); const n = await t.place('svg-bar', { fx: 0.5, fy: 0.2 });
+  await t.resize(900, 800); await t.on(n, 'narrower window', { byShare: true });
+}, { viewport: { width: 1280, height: 800 } });
+add('visuals/canvas', 'a note on a canvas keeps its spot across a reload', async t => {
+  await t.go(F + 'visuals/'); const n = await t.place('canvas', { fx: 0.7, fy: 0.6 }); await t.reload(); await t.on(n);
+});
+add('visuals/img', 'a note on an image keeps its spot across a reload', async t => {
+  await t.go(F + 'visuals/'); const n = await t.place('img', { fx: 0.4, fy: 0.3 }); await t.reload(); await t.on(n);
+});
+
+module.exports = C;

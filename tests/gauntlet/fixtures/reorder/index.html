@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/tests/gauntlet/fixtures/fixture.css"><title>Lists that change order</title>
+<style>.task{display:flex;justify-content:space-between;align-items:center}.task p{margin:0}</style>
+<script src="/tests/gauntlet/kit.js" data-group="reorder"></script></head>
+<body>
+<header class="top"><b>Tasks</b><button class="add-top" data-g="add-top">Add a task at the top</button><button class="sort" data-g="sort">Sort A to Z</button><button class="remove-first" data-g="remove-first">Remove the first task</button></header>
+<main><div id="list"></div></main>
+<script>
+/* Keyed lists: rows are added above, sorted, removed. Rows have no ids or distinctive classes, and every row has the
+   same "Delete" button, so the tool falls back to positional paths (nth-of-type). A pin must stay on its own row, or say it
+   cannot find it; it must never sit on a neighbour. */
+(function () {
+  var tasks = ['Water the plants', 'Pay the electricity bill', 'Book the dentist', 'Return library books', 'Call grandma'], added = 0;
+  var draw = function () {
+    document.getElementById('list').innerHTML = tasks.map(function (t) { return '<div class="card task"><p data-g="task:' + t + '">' + t + '</p><button data-g="del:' + t + '">Delete</button></div>'; }).join('');
+  };
+  document.querySelector('.add-top').onclick = function () { tasks.unshift('New task ' + (++added)); draw(); };
+  document.querySelector('.sort').onclick = function () { tasks.sort(); draw(); };
+  document.querySelector('.remove-first').onclick = function () { tasks.shift(); draw(); };
+  document.getElementById('list').addEventListener('click', function (e) { if (e.target.tagName === 'BUTTON' && e.target.textContent === 'Delete') { var t = e.target.previousElementSibling.textContent; tasks = tasks.filter(function (x) { return x !== t; }); draw(); } });
+  draw();
+})();
+</script>
+<script src="/crittable/crittable.js"></script>
+</body></html>

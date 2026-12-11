@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/tests/gauntlet/fixtures/fixture.css"><title>Early router</title>
+<script src="/tests/gauntlet/kit.js" data-group="early-router"></script>
+<script>
+/* Many routers keep their own reference to history.pushState, taken when their bundle loads (before an async tag like
+   crittable.js has patched it), or call History.prototype.pushState directly. Either way the tool's patch is never called. */
+window.__push = History.prototype.pushState;
+</script></head>
+<body>
+<header class="top"><b>Board</b><nav><a href="?tab=todo" data-route>To do</a><a href="?tab=done" data-route>Done</a></nav></header>
+<main id="view"></main>
+<script>
+(function () {
+  var render = function () {
+    var t = new URLSearchParams(location.search).get('tab') || 'todo', v = document.getElementById('view');
+    v.innerHTML = t === 'done' ? '<h1>Done</h1><div class="card"><p class="done-item" data-g="done-item">Shipped the onboarding email</p></div>' : '<h1>To do</h1><div class="card"><p class="todo-item" data-g="todo-item">Write the onboarding email</p></div>';
+  };
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[data-route]'); if (!a) return;
+    e.preventDefault(); window.__push.call(history, {}, '', a.search); render();
+  });
+  addEventListener('popstate', render);
+  render();
+})();
+</script>
+<script src="/crittable/crittable.js"></script>
+</body></html>

@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/tests/gauntlet/fixtures/fixture.css"><title>Virtualised list</title>
+<style>
+.vlist{height:480px;overflow:auto;position:relative;background:#fff;border:1px solid #ddd;border-radius:10px}
+.vlist .spacer{position:relative}
+.vrow{position:absolute;left:0;right:0;height:40px;padding:8px 14px;border-bottom:1px solid #f0f0f0}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+</style>
+<script src="/tests/gauntlet/kit.js" data-group="virtual"></script></head>
+<body>
+<header class="top"><b>Customers (5,000 rows, only the visible ones exist)</b></header>
+<main style="max-width:1100px"><div class="cols">
+<section><h2>Answers crittable:reveal</h2><div class="vlist" id="polite"><div class="spacer"></div></div></section>
+<section><h2>Does not</h2><div class="vlist" id="plain"><div class="spacer"></div></div></section>
+</div></main>
+<script>
+/* react-window / TanStack Virtual: rows outside the scrolled window are not in the DOM at all, and a row's element is
+   reused for another customer as you scroll. */
+(function () {
+  var H = 40, N = 5000;
+  var make = function (box, tag) {
+    var sp = box.querySelector('.spacer'); sp.style.height = N * H + 'px';
+    var draw = function () {
+      var first = Math.max(0, Math.floor(box.scrollTop / H) - 3), last = Math.min(N, first + Math.ceil(box.clientHeight / H) + 6), html = '';
+      for (var i = first; i < last; i++) html += '<div class="vrow" style="top:' + i * H + 'px" data-g="' + tag + i + '">Customer #' + i + ' <span class="muted">customer' + i + '@example.test</span></div>';
+      sp.innerHTML = html;
+    };
+    box.addEventListener('scroll', draw, { passive: true }); draw();
+    return function (i) { box.scrollTop = i * H - box.clientHeight / 2; draw(); };
+  };
+  var goPolite = make(document.getElementById('polite'), 'p'); make(document.getElementById('plain'), 'q');
+  /* the tool can only ask about an element it found, and a row that is not rendered cannot be found; so this list also
+     listens on the document for reveal requests about notes it knows, from the note id the page kept when it was made */
+  var known = JSON.parse(localStorage.getItem('gauntlet-virtual.rows') || '{}');
+  var lastRow = null;
+  document.getElementById('polite').addEventListener('pointerdown', function (e) { var r = e.target.closest('.vrow'); lastRow = r ? Math.round(parseFloat(r.style.top) / H) : null; }, true);
+  document.addEventListener('gauntlet:event', function (e) { if (e.detail.type === 'created' && lastRow != null) { known[e.detail.id] = lastRow; localStorage.setItem('gauntlet-virtual.rows', JSON.stringify(known)); } });
+  document.addEventListener('crittable:reveal', function (e) { if (e.detail && known[e.detail.id] != null) { goPolite(known[e.detail.id]); e.preventDefault(); } });
+  window.__goPolite = goPolite;
+})();
+</script>
+<script src="/crittable/crittable.js"></script>
+</body></html>

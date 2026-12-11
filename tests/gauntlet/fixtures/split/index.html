@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/tests/gauntlet/fixtures/fixture.css"><title>Split panes, collapsing sidebar, drawer</title>
+<style>
+html,body{height:100%}
+.ide{display:flex;height:calc(100vh - 50px)}
+.tree{width:220px;background:#fff;border-right:1px solid #ddd;padding:12px;overflow:auto;transition:width .2s}
+.ide.collapsed .tree{width:0;padding:0;overflow:hidden}
+.editor{flex:1;min-width:0;padding:16px;overflow:auto}
+.handle{width:6px;cursor:col-resize;background:#e5e7eb}
+.preview{width:360px;background:#fff;padding:16px;overflow:auto}
+.drawer{position:fixed;top:0;right:0;height:100%;width:320px;background:#fff;box-shadow:-4px 0 16px rgba(0,0,0,.15);padding:20px;transform:translateX(100%);transition:transform .25s;z-index:20}
+.drawer.open{transform:none}
+pre{background:#f3f4f6;padding:12px;border-radius:8px}
+</style>
+<script src="/tests/gauntlet/kit.js" data-group="split"></script></head>
+<body>
+<header class="top" style="height:50px;padding:8px 16px"><b>Workbench</b><button class="toggle-tree" data-g="toggle-tree">Toggle files</button><button class="open-drawer" data-g="open-drawer">Open details drawer</button></header>
+<div class="ide" id="ide">
+  <nav class="tree"><p class="file-name" data-g="file">src/index.js</p><p>src/util.js</p><p>README.md</p></nav>
+  <section class="editor"><pre class="code" data-g="code">function greet(name) {\n  return 'hello ' + name;\n}</pre><p class="editor-hint" data-g="editor-hint">Drag the grey handle to resize the preview. Pins in the editor must follow the reflow.</p></section>
+  <div class="handle" data-g="handle"></div>
+  <section class="preview" id="preview"><h2>Preview</h2><p class="preview-copy" data-g="preview">hello world</p></section>
+</div>
+<aside class="drawer" id="drawer"><h2>Details</h2><p class="drawer-copy" data-g="drawer">Drawer content, slid in with a transform. A note here should hide when the drawer closes and come back when it opens.</p><button class="close-drawer" data-g="close-drawer">Close</button></aside>
+<script>
+(function () {
+  var ide = document.getElementById('ide'), pv = document.getElementById('preview'), d = document.getElementById('drawer');
+  document.querySelector('.toggle-tree').onclick = function () { ide.classList.toggle('collapsed'); };
+  document.querySelector('.open-drawer').onclick = function () { d.classList.add('open'); };
+  document.querySelector('.close-drawer').onclick = function () { d.classList.remove('open'); };
+  var h = document.querySelector('.handle'), drag = false;
+  h.addEventListener('pointerdown', function (e) { drag = true; h.setPointerCapture(e.pointerId); });
+  h.addEventListener('pointermove', function (e) { if (drag) pv.style.width = Math.max(120, innerWidth - e.clientX) + 'px'; });
+  h.addEventListener('pointerup', function () { drag = false; });
+  window.__setPreview = function (px) { pv.style.width = px + 'px'; };   // for the runner
+})();
+</script>
+<script src="/crittable/crittable.js"></script>
+</body></html>

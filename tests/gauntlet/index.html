@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Crittable.js anchoring gauntlet</title>
+<style>
+body{margin:0;font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;color:#1d1d1f;background:#fafaf8}
+main{max-width:1040px;margin:0 auto;padding:28px 20px 60px}
+h1{font-size:26px;margin:0 0 6px}
+h2{font-size:18px;margin:32px 0 10px}
+p.lede{color:#555;margin:0 0 18px;max-width:72ch}
+code{background:#efefec;padding:1px 5px;border-radius:4px;font-size:13px}
+.fx{background:#fff;border:1px solid #e2e2de;border-radius:10px;padding:14px 16px;margin:0 0 12px}
+.fx header{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}
+.fx h3{margin:0;font-size:16px}
+.fx a{color:#1d4ed8}
+.fx p.why{margin:6px 0 4px;color:#555}
+details summary{cursor:pointer;color:#333;font-size:14px}
+ol{margin:6px 0 0;padding-left:20px}
+table{border-collapse:collapse;width:100%;margin-top:8px;font-size:13px}
+td{padding:4px 6px;border-top:1px solid #f0f0ec;vertical-align:top}
+.v{white-space:nowrap;font-weight:600}
+.PASS{color:#15803d}.REGRESSION{color:#b91c1c}.FLAKY{color:#b45309}.KNOWN{color:#6b7280}.CLOSED{color:#1d4ed8}
+.totals{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;margin:6px 0 0}
+.tag{font-size:12px;color:#6b7280}
+</style>
+</head>
+<body>
+<main>
+<h1>Anchoring gauntlet</h1>
+<p class="lede">Host pages shaped like the sites Crittable.js gets dropped onto. Each one checks that notes find their place again
+across scrolls, page changes, re-renders and links straight to a note. Walk them by hand with the steps under each, or run them all:
+<code>PLAYWRIGHT_CORE=… node tests/gauntlet/run.js</code>. Every fixture has its own notes; the bar at the bottom left of each
+page resets them.</p>
+<div id="last"></div>
+<div id="list"><p>Loading…</p></div>
+</main>
+<script>
+(async function () {
+  const m = await (await fetch('manifest.json')).json();
+  let res = null;
+  try { const r = await fetch('results/latest.json', { cache: 'no-store' }); if (r.ok) res = await r.json(); } catch (_) {}
+  const el = (tag, attrs, ...kids) => { const n = document.createElement(tag); Object.entries(attrs || {}).forEach(([k, v]) => k === 'text' ? n.textContent = v : n.setAttribute(k, v)); kids.flat().forEach(k => k && n.append(k)); return n; };
+  const cls = v => v.split(' ')[0] === 'GAP' ? 'CLOSED' : v.split(' ')[0];
+  if (res) {
+    const box = document.getElementById('last');
+    box.append(el('p', { class: 'tag', text: 'Last run: ' + new Date(res.at).toLocaleString() + (res.repeat > 1 ? ', each case ' + res.repeat + ' times' : '') }),
+      el('div', { class: 'totals' }, Object.entries(res.totals).map(([k, v]) => el('span', { class: cls(k) }, k + ' ' + v))));
+  } else document.getElementById('last').append(el('p', { class: 'tag', text: 'No results yet: run tests/gauntlet/run.js to see each case\'s verdict here.' }));
+  const list = document.getElementById('list'); list.textContent = '';
+  for (const g of m.groups) {
+    list.append(el('h2', { text: g.title }));
+    for (const f of m.fixtures.filter(f => f.group === g.id)) {
+      const rows = res ? res.results.filter(r => r.fixture === f.id) : [];
+      list.append(el('section', { class: 'fx' },
+        el('header', {}, el('h3', { text: f.title }), el('a', { href: f.path, text: location.origin + f.path })),
+        el('p', { class: 'why', text: f.why }),
+        el('details', {}, el('summary', { text: 'Manual steps' }), el('ol', {}, f.steps.map(s => el('li', { text: s })))),
+        rows.length ? el('table', {}, rows.map(r => el('tr', {},
+          el('td', { class: 'v ' + cls(r.verdict), text: r.verdict }),
+          el('td', {}, el('div', { text: r.title }), r.why ? el('div', { class: 'tag', text: r.why }) : null, r.gap && r.verdict !== 'PASS' ? el('div', { class: 'tag', text: 'Known: ' + r.gap }) : null)))) : null));
+    }
+  }
+})();
+</script>
+</body>
+</html>

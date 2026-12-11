@@ -1,0 +1,47 @@
+name: gauntlet
+# The anchoring gauntlet: manual trigger only (Actions > gauntlet > Run workflow). It is slow, and a known gap is not a
+# failure, so it never runs on push or pull request. See tests/gauntlet/README.md.
+on:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: 'Run only the cases whose id contains this (comma-separated; empty for all)'
+        required: false
+        default: ''
+      repeat:
+        description: 'Run every case this many times (flaky cases show up from 2)'
+        required: false
+        default: '2'
+      viewports:
+        description: 'Desktop sizes, comma-separated'
+        required: false
+        default: '1280x800,1024x700'
+permissions:
+  contents: read
+jobs:
+  gauntlet:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: Run the gauntlet in headless Chrome
+        env:
+          ONLY: ${{ inputs.only }}
+          REPEAT: ${{ inputs.repeat }}
+          VIEWPORTS: ${{ inputs.viewports }}
+        run: |
+          npm install --no-save --no-audit --no-fund playwright-core@1.49.1
+          set -- --repeat "$REPEAT" --viewports "$VIEWPORTS"
+          if [ -n "$ONLY" ]; then set -- "$@" --only "$ONLY"; fi
+          PLAYWRIGHT_CORE="$PWD/node_modules/playwright-core" node tests/gauntlet/run.js "$@"
+      - name: Report
+        if: always()
+        run: cat tests/gauntlet/results/latest.md >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: gauntlet-results
+          path: tests/gauntlet/results/

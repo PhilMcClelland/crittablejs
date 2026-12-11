@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/tests/gauntlet/fixtures/fixture.css"><title>Query SPA</title>
+<script src="/tests/gauntlet/kit.js" data-group="spa-query"></script></head>
+<body>
+<header class="top"><b>Catalogue</b><nav><a href="?view=list">List</a><a href="?view=detail&amp;id=3">Detail 3</a><a href="?id=3&amp;view=detail">Detail 3 (params reordered)</a><a href="?view=detail&amp;id=3&amp;utm_source=mail&amp;fbclid=abc">Detail 3 (tracking params)</a></nav></header>
+<main id="view"></main>
+<script>
+/* a router that keeps its state in the query string (Next.js searchParams, filters, Streamlit-likes); pushState, no reloads */
+(function () {
+  var render = function () {
+    var q = new URLSearchParams(location.search), v = document.getElementById('view');
+    if (q.get('view') === 'detail') v.innerHTML = '<h1>Product ' + q.get('id') + '</h1><div class="card"><p class="desc" data-g="desc">A sturdy thing, number ' + q.get('id') + '.</p><button class="buy" data-g="buy">Add to basket</button></div>';
+    else v.innerHTML = '<h1>All products</h1><div class="grid">' + [1, 2, 3].map(function (n) { return '<div class="card product" data-g="p' + n + '"><h2>Product ' + n + '</h2><a href="?view=detail&id=' + n + '">Open</a></div>'; }).join('') + '</div>';
+  };
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a'); if (!a || a.pathname !== location.pathname) return;
+    e.preventDefault(); history.pushState({}, '', a.search); render();
+  });
+  addEventListener('popstate', render);
+  if (!location.search) history.replaceState({}, '', '?view=list');
+  render();
+})();
+</script>
+<script src="/crittable/crittable.js"></script>
+</body></html>

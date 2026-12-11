@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/tests/gauntlet/fixtures/fixture.css"><title>Web components (shadow DOM)</title>
+<script src="/tests/gauntlet/kit.js" data-group="shadow"></script></head>
+<body>
+<header class="top"><b>Design-system page</b></header>
+<main>
+<p class="light-copy" data-g="light">Light DOM text, for comparison.</p>
+<product-card name="Trail shoe" price="89"></product-card>
+<product-card name="Rain jacket" price="140"></product-card>
+</main>
+<script>
+/* Lit, Stencil, Shoelace, Salesforce LWC: an element's insides live in its own shadow root, where document.querySelector
+   cannot reach. A note on the button inside sees only <product-card>. */
+customElements.define('product-card', class extends HTMLElement {
+  connectedCallback() {
+    var r = this.attachShadow({ mode: 'open' }), n = this.getAttribute('name');
+    r.innerHTML = '<style>.c{background:#fff;border:1px solid #ddd;border-radius:10px;padding:16px;margin:0 0 16px;display:flex;justify-content:space-between;align-items:center}</style>' +
+      '<div class="c"><div><h2 class="name">' + n + '</h2><p class="price">$' + this.getAttribute('price') + '</p></div><button class="buy">Buy ' + n + '</button></div>';
+  }
+});
+</script>
+<script src="/crittable/crittable.js"></script>
+</body></html>

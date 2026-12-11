@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/tests/gauntlet/fixtures/fixture.css"><title>Sticky, fixed and a scroll-driven stage</title>
+<style>
+.sticky-head{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid #ddd;padding:14px 20px;display:flex;gap:16px;align-items:center}
+.rail{position:fixed;right:16px;top:120px;width:200px;background:#fff;border:1px solid #ddd;border-radius:10px;padding:12px;z-index:4}
+.story{max-width:640px;margin:0 auto;padding:20px}
+.stage{position:fixed;left:16px;top:120px;width:220px;height:160px;border-radius:12px;background:#0f172a;color:#fff;display:grid;place-items:center;z-index:3}
+.stage .scene{display:none;padding:16px;text-align:center}
+.stage .scene.on{display:block}
+@media (max-width:1100px){.stage,.rail{display:none}}
+</style>
+<script src="/tests/gauntlet/kit.js" data-group="sticky-fixed"></script></head>
+<body>
+<div class="sticky-head"><b>Long read</b><button class="subscribe" data-g="sticky-button">Subscribe</button></div>
+<aside class="rail"><b>On this page</b><p class="rail-tip" data-g="rail">A fixed side rail. It never moves when the page scrolls.</p></aside>
+<div class="stage" aria-live="polite"><div class="scene scene-1">Scene 1 of the scroll story</div>
+<div class="scene scene-2">Scene 2 of the scroll story</div>
+<div class="scene scene-3" data-g="scene3">Scene 3 of the scroll story</div></div>
+<article class="story">
+<p>Paragraph 1 of the story. The stage on the left changes scene as you scroll: scene 1 at the top, scene 2 in the middle, scene 3 near the end.</p>
+<p>Paragraph 2 of the story. The stage on the left changes scene as you scroll: scene 1 at the top, scene 2 in the middle, scene 3 near the end.</p>
+<p>Paragraph 3 of the story. The stage on the left changes scene as you scroll: scene 1 at the top, scene 2 in the middle, scene 3 near the end.</p>
+<p>Paragraph 4 of the story. The stage on the left changes scene as you scroll: scene 1 at the top, scene 2 in the middle, scene 3 near the end.</p>
+<p>Paragraph 5 of the story. The stage on the left changes scene as you scroll: scene 1 at the top, scene 2 in the middle, scene 3 near the end.</p>
+<p>Paragraph 6 of the story. The stage on the left changes scene as you scroll: scene 1 at the top, scene 2 in the middle, scene 3 near the end.</p>
+<p>Paragraph 7 of the story. The stage on the left changes scene as you scroll: scene 1 at the top, scene 2 in the middle, scene 3 near the end.</p>
+<p>Paragraph 8 of the story. The stage on the left changes scene as you scroll: scene 1 at the top, scene 2 in the middle, scene 3 near the end.</p>
+<p>Paragraph 9 of the story. The stage on the left changes scene as you scroll: scene 1 at the top, scene 2 in the middle, scene 3 near the end.</p>
+<p>Paragraph 10 of the story. The stage on the left changes scene as you scroll: scene 1 at the top, scene 2 in the middle, scene 3 near the end.</p>
+<p>Paragraph 11 of the story. The stage on the left changes scene as you scroll: scene 1 at the top, scene 2 in the middle, scene 3 near the end.</p>
+<p>Paragraph 12 of the story. The stage on the left changes scene as you scroll: scene 1 at the top, scene 2 in the middle, scene 3 near the end.</p>
+<p>Paragraph 13 of the story. The stage on the left changes scene as you scroll: scene 1 at the top, scene 2 in the middle, scene 3 near the end.</p>
+<p>Paragraph 14 of the story. The stage on the left changes scene as you scroll: scene 1 at the top, scene 2 in the middle, scene 3 near the end.</p>
+<p>Paragraph 15 of the story. The stage on the left changes scene as you scroll: scene 1 at the top, scene 2 in the middle, scene 3 near the end.</p>
+<p>Paragraph 16 of the story. The stage on the left changes scene as you scroll: scene 1 at the top, scene 2 in the middle, scene 3 near the end.</p>
+<p>Paragraph 17 of the story. The stage on the left changes scene as you scroll: scene 1 at the top, scene 2 in the middle, scene 3 near the end.</p>
+<p class="under-header" data-g="under-header">This paragraph will scroll up underneath the sticky header. A pin on it should hide while covered, not sit on top of the header.</p>
+<p>Paragraph 19 of the story. The stage on the left changes scene as you scroll: scene 1 at the top, scene 2 in the middle, scene 3 near the end.</p>
+<p>Paragraph 20 of the story. The stage on the left changes scene as you scroll: scene 1 at the top, scene 2 in the middle, scene 3 near the end.</p>
+<p>Paragraph 21 of the story. The stage on the left changes scene as you scroll: scene 1 at the top, scene 2 in the middle, scene 3 near the end.</p>
+<p>Paragraph 22 of the story. The stage on the left changes scene as you scroll: scene 1 at the top, scene 2 in the middle, scene 3 near the end.</p>
+<p>Paragraph 23 of the story. The stage on the left changes scene as you scroll: scene 1 at the top, scene 2 in the middle, scene 3 near the end.</p>
+<p>Paragraph 24 of the story. The stage on the left changes scene as you scroll: scene 1 at the top, scene 2 in the middle, scene 3 near the end.</p>
+<p>Paragraph 25 of the story. The stage on the left changes scene as you scroll: scene 1 at the top, scene 2 in the middle, scene 3 near the end.</p>
+<p>Paragraph 26 of the story. The stage on the left changes scene as you scroll: scene 1 at the top, scene 2 in the middle, scene 3 near the end.</p>
+<p>Paragraph 27 of the story. The stage on the left changes scene as you scroll: scene 1 at the top, scene 2 in the middle, scene 3 near the end.</p>
+<p>Paragraph 28 of the story. The stage on the left changes scene as you scroll: scene 1 at the top, scene 2 in the middle, scene 3 near the end.</p>
+<p>Paragraph 29 of the story. The stage on the left changes scene as you scroll: scene 1 at the top, scene 2 in the middle, scene 3 near the end.</p>
+<p>Paragraph 30 of the story. The stage on the left changes scene as you scroll: scene 1 at the top, scene 2 in the middle, scene 3 near the end.</p>
+<p>Paragraph 31 of the story. The stage on the left changes scene as you scroll: scene 1 at the top, scene 2 in the middle, scene 3 near the end.</p>
+<p>Paragraph 32 of the story. The stage on the left changes scene as you scroll: scene 1 at the top, scene 2 in the middle, scene 3 near the end.</p>
+<p>Paragraph 33 of the story. The stage on the left changes scene as you scroll: scene 1 at the top, scene 2 in the middle, scene 3 near the end.</p>
+<p>Paragraph 34 of the story. The stage on the left changes scene as you scroll: scene 1 at the top, scene 2 in the middle, scene 3 near the end.</p>
+<p>Paragraph 35 of the story. The stage on the left changes scene as you scroll: scene 1 at the top, scene 2 in the middle, scene 3 near the end.</p>
+<p>Paragraph 36 of the story. The stage on the left changes scene as you scroll: scene 1 at the top, scene 2 in the middle, scene 3 near the end.</p>
+<p>Paragraph 37 of the story. The stage on the left changes scene as you scroll: scene 1 at the top, scene 2 in the middle, scene 3 near the end.</p>
+<p>Paragraph 38 of the story. The stage on the left changes scene as you scroll: scene 1 at the top, scene 2 in the middle, scene 3 near the end.</p>
+<p>Paragraph 39 of the story. The stage on the left changes scene as you scroll: scene 1 at the top, scene 2 in the middle, scene 3 near the end.</p>
+<p>Paragraph 40 of the story. The stage on the left changes scene as you scroll: scene 1 at the top, scene 2 in the middle, scene 3 near the end.</p>
+<p>Paragraph 41 of the story. The stage on the left changes scene as you scroll: scene 1 at the top, scene 2 in the middle, scene 3 near the end.</p>
+<p>Paragraph 42 of the story. The stage on the left changes scene as you scroll: scene 1 at the top, scene 2 in the middle, scene 3 near the end.</p>
+<p>Paragraph 43 of the story. The stage on the left changes scene as you scroll: scene 1 at the top, scene 2 in the middle, scene 3 near the end.</p>
+<p>Paragraph 44 of the story. The stage on the left changes scene as you scroll: scene 1 at the top, scene 2 in the middle, scene 3 near the end.</p>
+<p>Paragraph 45 of the story. The stage on the left changes scene as you scroll: scene 1 at the top, scene 2 in the middle, scene 3 near the end.</p>
+<p>Paragraph 46 of the story. The stage on the left changes scene as you scroll: scene 1 at the top, scene 2 in the middle, scene 3 near the end.</p>
+<p>Paragraph 47 of the story. The stage on the left changes scene as you scroll: scene 1 at the top, scene 2 in the middle, scene 3 near the end.</p>
+<p>Paragraph 48 of the story. The stage on the left changes scene as you scroll: scene 1 at the top, scene 2 in the middle, scene 3 near the end.</p>
+<p>Paragraph 49 of the story. The stage on the left changes scene as you scroll: scene 1 at the top, scene 2 in the middle, scene 3 near the end.</p>
+<p>Paragraph 50 of the story. The stage on the left changes scene as you scroll: scene 1 at the top, scene 2 in the middle, scene 3 near the end.</p>
+<p>Paragraph 51 of the story. The stage on the left changes scene as you scroll: scene 1 at the top, scene 2 in the middle, scene 3 near the end.</p>
+<p>Paragraph 52 of the story. The stage on the left changes scene as you scroll: scene 1 at the top, scene 2 in the middle, scene 3 near the end.</p>
+<p>Paragraph 53 of the story. The stage on the left changes scene as you scroll: scene 1 at the top, scene 2 in the middle, scene 3 near the end.</p>
+<p>Paragraph 54 of the story. The stage on the left changes scene as you scroll: scene 1 at the top, scene 2 in the middle, scene 3 near the end.</p>
+<p>Paragraph 55 of the story. The stage on the left changes scene as you scroll: scene 1 at the top, scene 2 in the middle, scene 3 near the end.</p>
+<p>Paragraph 56 of the story. The stage on the left changes scene as you scroll: scene 1 at the top, scene 2 in the middle, scene 3 near the end.</p>
+<p>Paragraph 57 of the story. The stage on the left changes scene as you scroll: scene 1 at the top, scene 2 in the middle, scene 3 near the end.</p>
+<p>Paragraph 58 of the story. The stage on the left changes scene as you scroll: scene 1 at the top, scene 2 in the middle, scene 3 near the end.</p>
+<p>Paragraph 59 of the story. The stage on the left changes scene as you scroll: scene 1 at the top, scene 2 in the middle, scene 3 near the end.</p>
+<p>Paragraph 60 of the story. The stage on the left changes scene as you scroll: scene 1 at the top, scene 2 in the middle, scene 3 near the end.</p>
+</article>
+<script>
+/* a scroll-driven stage (scrollytelling, product tours): one fixed box, its scene chosen by how far down the page is */
+(function () { var scenes = document.querySelectorAll('.stage .scene');
+  var pick = function () { var r = Math.max(1, document.documentElement.scrollHeight - innerHeight), f = scrollY / r, n = f < 0.33 ? 0 : f < 0.66 ? 1 : 2;
+    scenes.forEach(function (s, i) { s.classList.toggle('on', i === n); }); };
+  addEventListener('scroll', pick, { passive: true }); pick(); })();
+</script>
+<script src="/crittable/crittable.js"></script>
+</body></html>

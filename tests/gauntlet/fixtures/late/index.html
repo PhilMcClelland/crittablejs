@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/tests/gauntlet/fixtures/fixture.css"><title>Late and live content</title>
+<script src="/tests/gauntlet/kit.js" data-group="late"></script></head>
+<body>
+<header class="top"><b>Feed</b></header>
+<main>
+<div class="card"><p>The clock below changes every second: <b class="clock" data-g="clock">--:--:--</b></p></div>
+<div class="card"><p class="split-me" data-g="split">Select words in this sentence for a note; every 3 seconds the page rewrites it as several text nodes with the same words.</p></div>
+<div id="soon" class="card"><p class="muted">Loading the hero (1.5 s)…</p></div>
+<div id="later" class="card"><p class="muted">Loading recommendations (8 s)…</p></div>
+<div id="feed"></div>
+<p class="sentinel muted">Scroll to load more…</p>
+</main>
+<script>
+(function () {
+  var pad = function (n) { return String(n).padStart(2, '0'); };
+  setInterval(function () { var d = new Date(); document.querySelector('.clock').textContent = pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()); }, 1000);
+  var sp = document.querySelector('.split-me'), words = sp.textContent;
+  setInterval(function () { sp.textContent = ''; words.split(/(?<= )/).forEach(function (w) { sp.appendChild(document.createTextNode(w)); }); }, 3000);
+  /* hydration-style: server markup is replaced by client markup, and some content only arrives later */
+  var slow = new URLSearchParams(location.search).has('fast') ? [200, 400] : [1500, 8000];
+  setTimeout(function () { document.getElementById('soon').innerHTML = '<h2 class="hero-title" data-g="hero">Winter sale, ends Sunday</h2>'; }, slow[0]);
+  setTimeout(function () { document.getElementById('later').innerHTML = '<p class="recommendation" data-g="recommendation">Recommended for you: a very warm hat</p>'; }, slow[1]);
+  var n = 0, feed = document.getElementById('feed');
+  var more = function () { for (var i = 0; i < 10; i++) { n++; var d = document.createElement('div'); d.className = 'card post'; d.innerHTML = '<p' + (n === 25 ? ' data-g="post25"' : '') + '>Post ' + n + ': something someone said.</p>'; feed.appendChild(d); } };
+  more(); new IntersectionObserver(function (es) { if (es[0].isIntersecting && n < 60) more(); }).observe(document.querySelector('.sentinel'));
+})();
+</script>
+<script src="/crittable/crittable.js"></script>
+</body></html>

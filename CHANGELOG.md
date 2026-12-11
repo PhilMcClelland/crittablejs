@@ -12,6 +12,9 @@ Notes find their place on more kinds of page, and a note can be linked to. Notes
 - **Pages and routes**: `about.html` and `about`, query parameters in any order, and tracking parameters are the same page; a plain `#section` link keeps a hash route's notes; routers the tool could not hear (the Navigation API, one holding its own `pushState`) now change which notes show; a note opened from the list on another hash route opens.
 - **New events**: `crittable:navigate` lets a single-page app route to a note's page itself; `crittable:reveal` is also fired on the `document` for a note whose element is not in the page (a virtualised list's undrawn row). See `docs/reference.md`.
 - Opening a note opens a closed `<details>` around it; `position: fixed` inside a transformed box counts as scrolling with the page; a pin on an image, SVG or canvas, or under a CSS transform scale, stretches with it.
+- **Dialogs and popovers**: while a modal `<dialog>` or a popover is open, the tool moves inside it, so notes in it work and opening one does not close a popover.
+- **Frames**: notes inside a same-origin `<iframe>`, placed and tracked by the tool on the page around it.
+- A single-page app that does not answer `crittable:navigate` is still taken to a note's route without a load, when the page has been on that route without loading.
 - `tests/gauntlet/`: host pages shaped like the sites the tool lands on, run by hand (`node tests/gauntlet/run.js`).
 
 ## 0.6.0

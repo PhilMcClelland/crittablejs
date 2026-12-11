@@ -108,7 +108,7 @@ document.addEventListener('crittable:reveal', event => {
 
 ## Going to a note on another page
 
-Opening a note that lives on another page (from its row in the list) goes there and opens it. For a route of the same document (a hash route), the address changes and the note opens without a reload. For any other address the tool first fires `crittable:navigate` on the `document`, cancelable, with `{ id, route, url }`. A single-page app should answer it by routing there itself and calling `event.preventDefault()`: the page does not reload, and a host with no fallback for deep addresses (GitHub Pages, S3) is never asked for one. The note opens when the address changes. Unanswered, the tool loads the address.
+Opening a note that lives on another page (from its row in the list) goes there and opens it. For a route of the same document (a hash route), the address changes and the note opens without a reload. For any other address the tool first fires `crittable:navigate` on the `document`, cancelable, with `{ id, route, url }`. A single-page app should answer it by routing there itself and calling `event.preventDefault()`: the page does not reload, and a host with no fallback for deep addresses (GitHub Pages, S3) is never asked for one. The note opens when the address changes. Unanswered, a route this page has already been on without loading (it got there with its own `pushState`) is gone back to the way Back goes: the tool pushes the address and fires `popstate`, which routers listen to. If nothing on the page changes in answer, the page does not route that way, and the tool loads the address. Any other address is loaded.
 
 ```js
 document.addEventListener('crittable:navigate', event => {
@@ -118,6 +118,12 @@ document.addEventListener('crittable:navigate', event => {
 ```
 
 Which notes belong to which page follows the address, however the page changes it: `history.pushState`, the Navigation API, or a router that kept its own copy of `pushState`. Two addresses are the same page when they differ only in `index.html` or `.html`, in the order of their query parameters, or in tracking parameters (`utm_…`, `fbclid`, `gclid` and the like). A plain `#section` link on a page routed by its hash keeps the route it is on.
+
+## Dialogs, popovers and frames
+
+A modal `<dialog>` or a popover is drawn above everything on the page, and a modal makes everything outside it inert. While one is open the tool moves its own elements inside it, and back out when it closes, so notes inside it can be placed, opened and answered, Escape closes a note and not the dialog, and opening a note does not close a popover.
+
+A note can be left inside a same-origin `<iframe>` with the tool on the page around it: the frame's text is described in the frame's own document, and the pin follows the frame's scroll. A frame from another origin cannot be read, and stays one element of the page. A frame that loads its own copy of the tool is left to that copy.
 
 ## Links to one note
 

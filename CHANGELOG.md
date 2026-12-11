@@ -2,7 +2,7 @@
 
 A page runs the version its script tag names (the `@v…` in a hosted address), or the version of the folder that was copied. `data-version` on the tool's element says which.
 
-## Unreleased
+## 0.7.0
 
 Notes find their place on more kinds of page, and a note can be linked to. Notes saved before keep their places; the better places are made for notes written from now on.
 

@@ -100,6 +100,11 @@
     if (a.sy != null) { const n = Number(a.sy); if (Number.isFinite(n) && n >= 0 && n <= 1) a.sy = n; else delete a.sy; }
     if (a.tag == null) delete a.tag;
     if (!words(a.was, 80)) delete a.was;
+    if (a.in != null) {
+      if (!Array.isArray(a.in) || !a.in.length || a.in.length > 4 || !a.in.every(way)) return false;   // a host that cannot be read must not leave the note on whatever matches in the page
+      a.in = a.in.map(h => { const o = { k: h.k, v: h.v }; if (h.tag != null) o.tag = h.tag; if (words(h.was, 80)) o.was = h.was;
+        if (h.ctx && typeof h.ctx === 'object' && Number.isInteger(h.ctx.up) && h.ctx.up >= 1 && h.ctx.up <= 8 && words(h.ctx.was, 80)) o.ctx = { up: h.ctx.up, was: h.ctx.was }; return o; });
+    }
     for (const side of ['w', 'h']) if (a[side] != null && !(Number.isFinite(Number(a[side])) && a[side] > 0 && a[side] <= 1e5)) delete a[side];
     if (a.ts != null && !(Number.isFinite(Number(a.ts)) && a.ts >= 0.01 && a.ts <= 100)) delete a.ts;
     if (!(a.w && a.h)) { delete a.w; delete a.h; }
@@ -217,6 +222,8 @@
     return node;
   };
   const halt = evt => { evt.preventDefault(); evt.stopPropagation(); };
+  /* the element really under the pointer, inside a web component's open shadow root too (evt.target stops at its host) */
+  const deepTarget = evt => { const n = evt.composedPath()[0]; return n instanceof Element ? n : evt.target instanceof Element ? evt.target : null; };
 
   /* ---------- anchors ---------- */
   const FLAKY = /(^|[-_])(hover|active|open|opened|focus|focused|selected|show|shown|visible|hidden|is-|has-)|\d{3,}|^css-|^sc-|^_|[a-z]_[A-Za-z0-9]{5,}$/i;
@@ -225,15 +232,18 @@
      name for the element: it moves to another element as soon as something mounts above, so it is never an anchor. */
   const MADE_ID = /^[:«].*[:»]$|^(headlessui|radix|react-aria|mui|downshift|rc|aria|uid|id|ember|vue|svelte|ng|r)[-_:].*\d|[0-9a-f]{8}-[0-9a-f]{4}-|\d{4,}/i;
   const cssEsc = s => (typeof CSS !== 'undefined' && CSS.escape) ? CSS.escape(s) : String(s).replace(/\W/g, c => '\\' + c);
+  /* Where descriptions are looked up: the document, or the open shadow root an element lives in (see `in` below) */
+  let SCOPE = document;
+  const within = (root, fn) => { const was = SCOPE; SCOPE = root; try { return fn(); } finally { SCOPE = was; } };
   const solo = css => {
     let n = 0;
-    try { n = document.querySelectorAll(css).length; } catch (_) { n = 0; }
+    try { n = SCOPE.querySelectorAll(css).length; } catch (_) { n = 0; }
     return n === 1;
   };
   const LABELLED = new Set(['BUTTON', 'A', 'LABEL', 'SUMMARY', 'LI', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'SPAN']);
   const VISUALS = new Set(['IMG', 'SVG', 'VIDEO', 'CANVAS', 'IFRAME', 'AUDIO', 'PICTURE']);
   const TEST_ATTRS = ['data-testid', 'data-test', 'data-qa', 'data-cy'];
-  const withText = (tag, str) => [...document.getElementsByTagName(tag)].filter(n => n.textContent.trim() === str);
+  const withText = (tag, str) => [...(SCOPE === document ? document.getElementsByTagName(tag) : SCOPE.querySelectorAll(tag))].filter(n => n.textContent.trim() === str);
 
   const stepOf = elm => {
     const tag = elm.tagName.toLowerCase();
@@ -294,21 +304,33 @@
   const fits = (a, e) => (typeof a.was !== 'string' || firstWords(e) === a.was) && (!a.ctx || (p => !!p && firstWords(p) === a.ctx.was)(upFrom(e, a.ctx.up)));
   const seek = a => {
     let hit = seekOne(a);
-    return hit || (a.alt || []).filter(s => !POSITIONAL.test(s.v)).reduce((found, spare) => found || seekOne(Object.assign({}, spare, { was: a.was, ctx: a.ctx })), null);
+    return hit || (a.alt || []).filter(s => !POSITIONAL.test(s.v)).reduce((found, spare) => found || seekOne(Object.assign({}, spare, { was: a.was, ctx: a.ctx, in: a.in })), null);
   };
+  /* An element inside a web component lives in the component's shadow root, where the document's selectors cannot reach.
+     Its place then names the hosts on the way in (in: outermost first, each described where it lives) and describes the
+     element inside the last one. The hosts may be alike (three <product-card>s): every one is looked inside, and the
+     element's own first words choose among what is found. Only open shadow roots can be read; a closed one keeps the
+     note on its host. */
+  const matchesIn = (a, roots) => roots.flatMap(r => within(r, () => matchesOf(a)));
+  const choose = (a, all) => {
+    all = all.filter(n => !(n.textContent.trim().length < 40 && FILLER.test(n.textContent.trim())));
+    if (all.length > 1 || POSITIONAL.test(a.v)) return all.filter(e => fits(a, e));
+    if (all.length === 1 && a.ctx && !fits(a, all[0])) return [];   // put on one of several alike: the one left must still be it
+    return all;
+  };
+  const rootsOf = a => {
+    let roots = [document];
+    for (const h of a.in || []) roots = choose(h, matchesIn(h, roots)).map(e => e.shadowRoot).filter(Boolean);
+    return roots;
+  };
+  const hostsOf = elm => { const out = []; if (typeof elm.getRootNode !== 'function') return out; for (let r = elm.getRootNode(); r && r.host; r = r.host.getRootNode()) out.unshift(r.host); return out; };
   const matchesOf = a => {
     if (a.k === 'text') return withText(a.tag, a.v);
-    try { return [...document.querySelectorAll(a.v)]; } catch (_) { return []; }
+    try { return [...SCOPE.querySelectorAll(a.v)]; } catch (_) { return []; }
   };
-  const seekOne = a => {
-    let all = matchesOf(a).filter(n => !(n.textContent.trim().length < 40 && FILLER.test(n.textContent.trim())));
-    if (all.length > 1 || POSITIONAL.test(a.v)) all = all.filter(e => fits(a, e));
-    else if (all.length === 1 && a.ctx && !fits(a, all[0])) all = [];   // put on one of several alike: the one left must still be it
-    return all[0] || null;
-  };
+  const seekOne = a => choose(a, matchesIn(a, rootsOf(a)))[0] || null;
   /* what tells elm apart from the other matches of its description, if anything is needed */
-  const tellApart = (elm, a) => {
-    const all = matchesOf(a);
+  const tellApart = (elm, a, all = matchesOf(a)) => {
     if (all.length < 2 && !POSITIONAL.test(a.v)) return;
     a.was = firstWords(elm);
     const twins = all.filter(e => e !== elm && firstWords(e) === a.was);
@@ -374,7 +396,8 @@
   };
   const dropAnchor = (elm, x, y) => {
     const field = elm.getBoundingClientRect();
-    const [first, ...rest] = ladderOf(elm);
+    const hosts = hostsOf(elm), home = hosts.length ? elm.getRootNode() : document;
+    const [first, ...rest] = within(home, () => ladderOf(elm));
     const a = Object.assign(first, { dx: Math.round(x - field.left), dy: Math.round(y - field.top) });
     delete a.score;   // how the description was chosen, not part of the place
     sizeUp(a, elm, field);
@@ -382,7 +405,10 @@
        changes what such a layer shows as it scrolls, where the page was scrolled is part of the place: kept as a share of
        the page's scroll range, which survives a window of another size better than pixels do */
     { const range = scrollRange(); if (range > 0 && inFixed(elm)) a.sy = Math.round(scrollY / range * 1e4) / 1e4; }
-    tellApart(elm, a);
+    if (hosts.length) {
+      a.in = hosts.map((h, i) => within(i ? hosts[i - 1].shadowRoot : document, () => { const [r] = ladderOf(h); delete r.score; if (r.k === 'css') r.v = r.v.replace(/:nth-of-type\(\d+\)/g, '');   /* a host is looked inside whatever its position: the element's own words choose */ tellApart(h, r); return r.tag ? { k: r.k, v: r.v, tag: r.tag, was: r.was, ctx: r.ctx } : { k: r.k, v: r.v, was: r.was, ctx: r.ctx }; }));
+      tellApart(elm, a, matchesIn(a, rootsOf(a)));
+    } else tellApart(elm, a);
     const sure = rest.filter(r => !POSITIONAL.test(r.v));
     if (sure.length) a.alt = sure.slice(0, SPARES).map(r => r.tag ? { k: r.k, v: r.v, tag: r.tag } : { k: r.k, v: r.v });
     const picked = grabSelection(elm);
@@ -1055,6 +1081,8 @@ aside.fail .listing{display:none}
     const cs = getComputedStyle(n), bg = cs.backgroundColor;
     return +cs.opacity === 0 || (bg === 'transparent' || /^rgba\(.*,\s*0\)$/.test(bg)) && cs.backgroundImage === 'none';
   };
+  /* n holds elm, across shadow roots (contains() stops at one) */
+  const holds = (n, elm) => { for (let p = elm; p; p = p.parentNode || p.host) if (p === n) return true; return false; };
   const isCovered = (key, elm, cx, cy, b) => {
     if (elm === document.body || elm === document.documentElement || typeof document.elementsFromPoint !== 'function') return false;
     const x = Math.min(Math.max(cx, b.left + 1), b.right - 1), y = Math.min(Math.max(cy, b.top + 1), b.bottom - 1);
@@ -1063,12 +1091,13 @@ aside.fail .listing{display:none}
     if (memo && memo.elm === elm && now - memo.at < 250) return memo.no;
     let no = false;
     if (getComputedStyle(elm).pointerEvents !== 'none') {
-      const stack = document.elementsFromPoint(x, y);
+      const home = typeof elm.getRootNode === 'function' ? elm.getRootNode() : document;   // inside a shadow root, the document only sees its host
+      const stack = (typeof home.elementsFromPoint === 'function' ? home : document).elementsFromPoint(x, y);
       no = stack.length > 0;
       for (const n of stack) {
         if (isOursEl(n)) continue;
         if (n === elm || elm.contains(n)) { no = false; break; }
-        if (n.contains(elm) || seeThrough(n)) continue;
+        if (holds(n, elm) || seeThrough(n)) continue;
         break;
       }
     }
@@ -1991,7 +2020,7 @@ aside.fail .listing{display:none}
       if (left) return;
     }
     halt(evt);
-    const elm = evt.target instanceof Element ? evt.target : document.body;
+    const elm = deepTarget(evt) || document.body;
     if (W.moving != null) { moveTo(W.moving, elm, evt.clientX, evt.clientY); return; }
     if (W.openId) shutThread(false);
     beginDraft(evt, elm);
@@ -2002,7 +2031,7 @@ aside.fail .listing{display:none}
     /* PLACING.Selecting: while words are being dragged over, the words are the target, so they alone are marked (in the
        highlighter, as the note will quote them) and the wash on the element steps back */
     if (evt.buttons & 1) { const sel = window.getSelection(); if (sel && !sel.isCollapsed) { unlit(); return; } }
-    lit(ours(evt) || !(evt.target instanceof Element) || evt.target === document.documentElement ? null : evt.target);
+    lit(ours(evt) || !deepTarget(evt) || evt.target === document.documentElement ? null : deepTarget(evt));
   }, true);
   document.addEventListener('pointerdown', evt => {
     if (W.openId && !ours(evt)) shutThread(false);

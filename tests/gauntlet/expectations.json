@@ -12,17 +12,9 @@
     "expect": "gap",
     "why": "A pin on an element in a popover (top layer) is not shown."
   },
-  "shadow/anchor-depth": {
-    "expect": "gap",
-    "why": "document.querySelector cannot reach into a shadow root; the note is anchored to the host element and an offset."
-  },
   "iframe/inside-frame": {
     "expect": "gap",
     "why": "Clicks inside a same-origin iframe go to the frame's document; the tool in the parent page never sees them, so no note is made."
-  },
-  "shadow/inside-component": {
-    "expect": "gap",
-    "why": "BUG: with another card mounted above, the pin lands on that card (seen). Confirmed: the anchor is product-card:nth-of-type(1) and the host has no text of its own, so the first-words guard accepts any card."
   },
   "spa-plain/jump-no-fallback": {
     "expect": "gap",

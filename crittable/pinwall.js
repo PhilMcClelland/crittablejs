@@ -567,9 +567,17 @@ b,strong,h2,h3{font-weight:var(--cm-fw-strong)}
 :focus-visible,.is-focus{outline:2px solid var(--cm-focus);outline-offset:2px}
 .sr{overflow:hidden;position:absolute;height:1px;width:1px;clip:rect(0 0 0 0)}
 .eyes{position:absolute;inset:0;display:block;color:var(--cm-pin-ink);pointer-events:none;transform-origin:50% 49.5%}
-.eyes i{position:absolute;left:40%;top:49.5%;width:15.5%;height:27.3%;translate:-50% -50%;border-radius:var(--cm-r-full);background:currentColor;
-  transition:left var(--cm-medium) var(--cm-ease),top var(--cm-medium) var(--cm-ease),width var(--cm-medium) var(--cm-ease),height var(--cm-medium) var(--cm-ease),rotate var(--cm-medium) var(--cm-ease),background-color var(--cm-fast) var(--cm-ease)}
-.eyes i+i{left:66.4%}
+/* Each eye is one fixed box, big enough for both looks (15.5% wide, the pill at rest; 45% tall, a stroke of the cross), centred on
+   the mark. Nothing about its layout changes: it moves by translate (in parts of its own box, so it scales with the mark), turns by
+   rotate, and takes its shape from clip-path, an inset with round ends. Those three draw between pixels; left, top, width and height
+   are rounded to whole pixels on every frame, which made the eyes jitter as they settled. Resting eyes: 27.3% tall, centred at 40% and
+   66.4% across and 49.5% down. The change runs at medium x 1.5 (--eyes-turn): at medium the ease put most of it in the first frames, too quick to
+   follow (Phil, 2026-12-15: "make the transition a touch more legible"). */
+.eyes i{position:absolute;left:50%;top:50%;width:15.5%;height:45%;background:currentColor;
+  translate:calc(-50% - 64.516%) calc(-50% - 1.111%);clip-path:inset(19.667% 0 round var(--cm-r-full));
+  --eyes-turn:calc(var(--cm-medium) * 1.5);
+  transition:clip-path var(--eyes-turn) var(--cm-ease),translate var(--eyes-turn) var(--cm-ease),rotate var(--eyes-turn) var(--cm-ease),background-color var(--cm-fast) var(--cm-ease)}
+.eyes i+i{translate:calc(-50% + 105.806%) calc(-50% - 1.111%)}
 /* the blink closes straight down: the pills flatten and widen a little, rest shut for a beat, then open hard and settle. Nothing swaps and nothing turns. */
 @keyframes cm-blink{from{animation-timing-function:var(--cm-mark-shut)}34%,50%{transform:scaleY(.2);animation-timing-function:var(--cm-mark-open)}}
 .ic{display:inline-grid;place-items:center;width:1.25em;height:1.25em;flex:none}
@@ -591,7 +599,7 @@ b,strong,h2,h3{font-weight:var(--cm-fw-strong)}
 .dock .on,.dock .on:hover,.dock .on.is-hover{background:var(--cm-pin-ink);color:var(--cm-pin-paper)}
 /* LAUNCHER.Armed: the eyes slide together, stretch and cross into the way out. One face, two looks; nothing is swapped. */
 .dock .on .eyes{color:var(--cm-pin-paper)}
-.dock .on .eyes i{left:50%;top:50%;width:9.5%;height:45%;rotate:45deg}
+.dock .on .eyes i{translate:-50% -50%;rotate:45deg;clip-path:inset(0 19.355% round var(--cm-r-full))}   /* the cross: 9.5% by 45%, centred */
 .dock .on .eyes i+i{rotate:-45deg}
 /* the one playful touch: the mark blinks once when the pointer arrives */
 .dock button:not(.on):hover .eyes,.dock button.is-hover:not(.on) .eyes{animation:cm-blink var(--cm-mark-blink)}

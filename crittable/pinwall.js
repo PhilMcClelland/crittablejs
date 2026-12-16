@@ -689,6 +689,10 @@ b,strong,h2,h3{font-weight:var(--cm-fw-strong)}
 .peek .mock{flex:1;min-height:32px;padding:6px var(--cm-s2);background:var(--cm-input);color:var(--cm-text-hint);border:1px solid var(--cm-border);border-radius:var(--cm-r-sm)}
 .peek .body{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 @keyframes cm-fade{from{opacity:0}}
+/* a note being written that a click or tap off it would drop: the bar shakes, as Figma's comment box does, so the first
+   tap visibly holds on (the field's warn flash alone went unseen, Phil 2026-12-16). Off with reduced motion, like all motion. */
+.composer.shake{animation:cm-shake calc(var(--cm-medium) * 1.4) var(--cm-ease)}
+@keyframes cm-shake{15%,55%{translate:-6px 0}35%,75%{translate:6px 0}}
 .who{display:flex;align-items:center;gap:var(--cm-s2);min-width:0}
 .who b{color:var(--cm-text-author);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .who time,.when time,.meta{font-size:var(--cm-fs-meta);color:var(--cm-text-meta)}
@@ -2029,8 +2033,9 @@ aside.fail .listing{display:none}
     const { card, field, save, err } = composerParts({ esc: () => { const back = d.back; dropDraft(); (back && back.isConnected ? back : pinTool).focus(); }, commit: () => commit() });
     d.field = field;
     let flash = 0;
-    /* the field's warning flash: for an empty note, and for a first tap off a note with words in it */
+    /* the bar's shake and the field's warning flash: for an empty note, and for a first tap off a note with words in it */
     const nudge = () => {
+      card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake');   // restarted, so each tap off shakes
       clearTimeout(flash); field.classList.remove('warn-off'); field.classList.add('warn');
       flash = setTimeout(() => { field.classList.add('warn-off'); field.classList.remove('warn'); flash = setTimeout(() => field.classList.remove('warn-off'), TIME.linger + 2 * TIME.settle); }, TIME.warnHold);
     };

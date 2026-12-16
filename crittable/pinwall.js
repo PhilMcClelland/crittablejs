@@ -978,21 +978,27 @@ aside.fail .listing{display:none}
     const root = host.attachShadow({ mode: 'open' });
     root.append(build('style', { text: SKIN }));
     paintTheme(host);
-    sheetRoom(host);
     parent.append(host);
+    sheetRoom(host);
     return { host, root };
   };
   /* A phone's keyboard covers the bottom of the screen without moving what is fixed there, so a sheet would sit under it.
-     The visual viewport says how much it covers: each host carries that, and the sheets rise by it and fit what is left. */
+     The visual viewport says where the visible part ends: each host carries how far its own bottom lies below that, and
+     the height left, and the sheets rise by the first and fit the second. Measured from the host's box, not the window,
+     because a transformed dialog the tool moves into makes the host that dialog's size. */
   const hostsSeen = new Set();
   function sheetRoom(host) {
     const vv = window.visualViewport;
     if (host) hostsSeen.add(host);
     if (!vv) return;
-    const covered = Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop)), seen = Math.round(vv.height);
+    const shown = vv.offsetTop + vv.height;
     for (const h of hostsSeen) {
-      if (h !== host && !h.isConnected) { hostsSeen.delete(h); continue; }
-      h.style.setProperty('--cm-kb', covered + 'px'); h.style.setProperty('--cm-seen', seen + 'px');
+      /* a composer's host goes for good when the note is sent or dropped; the main host can be out of the page for a
+         moment while it moves between the page and a dialog, and must keep being told */
+      if (!h.isConnected) { if (h !== host && h.localName.endsWith('-editor')) hostsSeen.delete(h); continue; }
+      const r = h.getBoundingClientRect();
+      const covered = Math.max(0, Math.round(r.bottom - shown)), seen = Math.round(Math.min(vv.height, shown - Math.max(r.top, vv.offsetTop)));
+      h.style.setProperty('--cm-kb', covered + 'px'); h.style.setProperty('--cm-seen', Math.max(0, seen) + 'px');
     }
   }
   if (window.visualViewport) for (const t of ['resize', 'scroll']) window.visualViewport.addEventListener(t, () => sheetRoom());

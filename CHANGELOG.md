@@ -2,6 +2,13 @@
 
 A page runs the version its script tag names (the `@v…` in a hosted address), or the version of the folder that was copied. `data-version` on the tool's element says which.
 
+## 0.7.1
+
+Two fixes to how the tool looks and where it sits. Notes, places and stores are as in 0.7.0.
+
+- **On a phone, a note being written stays above the keyboard.** The sheet was fixed to the bottom of the screen, and iOS Safari and Chrome on Android open the keyboard over it without moving it. It now rises by what the keyboard covers and fits what is left.
+- **The launcher's eyes no longer jitter** as they turn back from the x. They moved in whole pixels and now move smoothly, and the turn is a little slower, so it can be followed.
+
 ## 0.7.0
 
 Notes find their place on more kinds of page, and a note can be linked to. Notes saved before keep their places; the better places are made for notes written from now on.

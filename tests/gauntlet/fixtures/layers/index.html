@@ -11,12 +11,15 @@
 .row:last-child{border-bottom:0}
 .wide{padding:14px;background:#eef;text-align:right}
 .tall{height:900px}
+.rcard{position:relative;overflow:hidden;border-radius:16px;background:#f3f0ff;padding:12px 16px;margin:16px 0}
+.rcard > :last-child{margin-bottom:0}
 </style>
 <script src="/tests/gauntlet/kit.js" data-group="layers"></script></head>
 <body>
 <div class="shead"><b>Layers</b><button data-g="sticky-target">Sticky header button</button></div>
 <div class="wrap">
 <p class="wide" data-g="wide">A full-width strip: a note near its right edge must not make the page scroll sideways.</p>
+<div class="rcard" data-g="rcard"><p data-g="rcard-text">A positioned card with rounded corners and overflow hidden. It clips, it does not scroll: its pins belong to the page.</p><p class="last">Its last paragraph has no bottom margin.</p></div>
 <h2>A positioned scroll box</h2>
 <div class="box positioned" data-g="pbox">
   <div class="row">Positioned row 1</div><div class="row">Positioned row 2</div>

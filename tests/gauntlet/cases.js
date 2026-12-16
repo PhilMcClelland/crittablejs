@@ -297,6 +297,23 @@ add('layers/click-stays-ours', 'a click on a pin in a scroll box opens its note 
   const p = await t.pin(n); await t.page.mouse.click(p.cx, p.cy); await t.wait(500);
   await t.opened(n); t.check(await t.page.evaluate(() => window.__boxClicks) === 0, 'the box heard the click on the pin');
 });
+add('layers/rounded-card', 'a positioned card with overflow hidden (rounded corners) clips but does not scroll: its pin is on the page layer and the card is untouched', async t => {
+  await t.go(F + 'layers/'); const tall = async () => t.page.evaluate(() => [document.querySelector('[data-g="rcard"]').offsetHeight, document.querySelector('[data-g="rcard"]').childElementCount]);
+  const before = await tall(); const n = await t.place('rcard-text', { fx: 0.98, fy: 0.2 }); await t.wait(300);
+  const h = await pinHome(t, n); t.check(h && h.tag === 'pin-note-board-layer' && !h.inBox, 'expected the page layer, the pin is in ' + JSON.stringify(h));
+  t.check(JSON.stringify(await tall()) === JSON.stringify(before), 'the card changed: ' + JSON.stringify(before) + ' -> ' + JSON.stringify(await tall()));
+  await t.on(n, 'on the card', { onTop: true });
+});
+add('layers/hidden-x-page', 'on a page with html, body { overflow-x: hidden } pins are on the page layer and scroll with it', async t => {
+  await t.go(F + 'layers/hidden-x.html'); await t.into('para'); const n = await t.place('para'); await t.wait(300);
+  const h = await pinHome(t, n); t.check(h && h.tag === 'pin-note-board-layer' && !h.inBox, 'expected the page layer, the pin is in ' + JSON.stringify(h));
+  await t.page.evaluate(() => scrollBy(0, 120)); await t.wait(300); await t.on(n, 'page scrolled', { onTop: true });
+});
+add('layers/box-grows', 'rows added above a pin in a scroll box: the box\'s layer grows with it and the pin is still drawn on its row', async t => {
+  await t.go(F + 'layers/'); await t.scrollEl('pbox', 'max'); const n = await t.place('prow-edge'); await t.wait(300);
+  await t.page.evaluate(() => { const box = document.querySelector('[data-g="pbox"]'); for (let i = 0; i < 10; i++) { const d = document.createElement('div'); d.className = 'row'; d.textContent = 'Added row ' + (i + 1); box.prepend(d); } });
+  await t.wait(400); await t.scrollEl('pbox', 'max'); await t.on(n, 'after ten rows were added above', { onTop: true });
+});
 add('layers/no-sideways-scroll', 'a pin near the right edge of the page or of a box never makes either scroll sideways', async t => {
   await t.go(F + 'layers/'); const before = await sideways(t);
   await t.place('wide', { fx: 0.995 }); await t.into('prow-edge'); await t.place('prow-edge', { fx: 0.995 }); await t.wait(500);

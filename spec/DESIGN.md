@@ -121,7 +121,7 @@ Selectors are inside the shadow root. "JS" names the code path that sets the hoo
 | State | Hook | Style | Motion |
 |---|---|---|---|
 | `CARD.Closed` | no `.thread` | n/a | n/a |
-| `CARD.Entering` | `.bubble[data-mode=thread]` growing; or `.card.thread` on first draw | `raised`, 1px `card-edge`, `elev-3`, `r-lg` with one `r-tip` corner on the anchor (`data-tip`). Beside a pin the bubble grows to the card's size; with no pin the dialog fades in; on a phone the sheet slides up, and stays above the keyboard while one is open (it rises by what the visual viewport says the keyboard covers). Nothing scales | bubble `--morph`; dialog `cm-fade` `fast`; sheet `cm-sheet-in` `medium` |
+| `CARD.Entering` | `.bubble[data-mode=thread]` growing; or `.card.thread` on first draw | `raised`, 1px `card-edge`, `elev-3`, `r-lg` with one `r-tip` corner on the anchor (`data-tip`). Beside a pin the bubble grows to the card's size; with no pin the dialog fades in; on a phone the sheet slides up, has a Discard button at its start (touch has no Escape; it also stops placing), and stays above the keyboard while one is open (it rises by what the visual viewport says the keyboard covers). Nothing scales | bubble `--morph`; dialog `cm-fade` `fast`; sheet `cm-sheet-in` `medium` |
 | `CARD.Reading` | `.thread.steady` | header (title, or the quoted words on a wash when the anchor has a selection; labelled Resolve `.tb`; more; close), `.msgs`, `.compose` | none on redraw |
 | `CARD.ReadingResolved` | `.thread.resolved` + `.tb.resolve[aria-pressed=true]` | button reads Reopen in `text-meta`; body text `text-meta` | cross-fade `fast` |
 | `CARD.Replying` | `.compose textarea:focus` | see `COMPOSER.Focused` | `fast` |

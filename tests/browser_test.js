@@ -472,6 +472,18 @@ const seeded = fail => `(() => { const rows = [
       const d = (await q('.composer', '(r => [r.top, r.bottom])(el.getBoundingClientRect())'))[0];
       assert(d && d[1] <= 660 && d[0] >= 200, 'the sheet sits in the panned visible part, 200 to 660: ' + JSON.stringify(d));
     });
+    await scene('on a phone a note being written can be thrown away, which also stops placing', { viewport: { width: 390, height: 760 }, hasTouch: true, isMobile: true }, null, async ({ page, q, key }) => {
+      await key('c', 400); await page.touchscreen.tap(120, 300); await page.waitForTimeout(700);
+      await page.locator('.composer textarea').fill('half a thought');
+      await page.locator('.composer .drop').tap(); await page.waitForTimeout(500);
+      assert.strictEqual((await q('.composer')).length, 0, 'the sheet is gone');
+      assert.strictEqual((await q('.pin')).length, 0, 'and its pin with it');
+      assert(!(await page.evaluate(() => document.documentElement.classList.contains('pw-aim'))), 'placing has stopped, so the next tap is the page\'s');
+    });
+    await scene('with a mouse the note bar has no discard button: Escape does that', {}, null, async ({ page, q, key }) => {
+      await key('c', 400); await page.mouse.click(300, 300); await page.waitForTimeout(700);
+      assert.strictEqual((await q('.composer .drop', 'getComputedStyle(el).display'))[0], 'none', 'hidden with a fine pointer');
+    });
     await scene('on a phone the add key leaves the panel shut', { viewport: { width: 390, height: 760 }, hasTouch: true, isMobile: true }, null, async ({ page, q, key }) => {
       await key('c', 500);
       assert(await aiming(page), 'placing starts'); assert.strictEqual((await q('aside', 'el.classList.contains("shut")'))[0], true, 'and the panel does not cover the page being aimed at');

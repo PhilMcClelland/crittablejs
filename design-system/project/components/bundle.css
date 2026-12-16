@@ -383,7 +383,7 @@ aside.fail .listing{display:none}
 .empty[hidden],.empty .ic[hidden],.empty .share[hidden]{display:none}
 
 /* CARD.Sheet: a card beside a pin cannot fit a phone, so it docks to the bottom edge */
-@media (max-width:520px){aside{width:100%}.thread,.composer{left:var(--cm-s2)!important;right:var(--cm-s2)!important;top:auto!important;bottom:var(--cm-s2)!important;width:auto;max-height:60vh;
+@media (max-width:520px){aside{width:100%}.thread,.composer{left:var(--cm-s2)!important;right:var(--cm-s2)!important;top:auto!important;bottom:calc(var(--cm-s2) + var(--cm-kb,0px))!important;width:auto;max-height:min(60vh,calc(var(--cm-seen,100vh) - var(--cm-s2) * 2));
   border-radius:var(--cm-r-lg)!important;transform-origin:center bottom}
   .composer{animation:cm-fade var(--cm-fast) var(--cm-ease)}.composer .strip{min-width:0}
   /* a sheet comes from its edge: it slides up, and back down on close */

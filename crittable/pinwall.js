@@ -944,7 +944,7 @@ aside.fail .listing{display:none}
 .empty[hidden],.empty .ic[hidden],.empty .share[hidden]{display:none}
 
 /* CARD.Sheet: a card beside a pin cannot fit a phone, so it docks to the bottom edge */
-@media (max-width:520px){aside{width:100%}.thread,.composer{left:var(--cm-s2)!important;right:var(--cm-s2)!important;top:auto!important;bottom:var(--cm-s2)!important;width:auto;max-height:60vh;
+@media (max-width:520px){aside{width:100%}.thread,.composer{left:var(--cm-s2)!important;right:var(--cm-s2)!important;top:auto!important;bottom:calc(var(--cm-s2) + var(--cm-kb,0px))!important;width:auto;max-height:min(60vh,calc(var(--cm-seen,100vh) - var(--cm-s2) * 2));
   border-radius:var(--cm-r-lg)!important;transform-origin:center bottom}
   .composer{animation:cm-fade var(--cm-fast) var(--cm-ease)}.composer .strip{min-width:0}
   /* a sheet comes from its edge: it slides up, and back down on close */
@@ -986,9 +986,24 @@ aside.fail .listing{display:none}
     const root = host.attachShadow({ mode: 'open' });
     root.append(build('style', { text: SKIN }));
     paintTheme(host);
+    sheetRoom(host);
     parent.append(host);
     return { host, root };
   };
+  /* A phone's keyboard covers the bottom of the screen without moving what is fixed there, so a sheet would sit under it.
+     The visual viewport says how much it covers: each host carries that, and the sheets rise by it and fit what is left. */
+  const hostsSeen = new Set();
+  function sheetRoom(host) {
+    const vv = window.visualViewport;
+    if (host) hostsSeen.add(host);
+    if (!vv) return;
+    const covered = Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop)), seen = Math.round(vv.height);
+    for (const h of hostsSeen) {
+      if (h !== host && !h.isConnected) { hostsSeen.delete(h); continue; }
+      h.style.setProperty('--cm-kb', covered + 'px'); h.style.setProperty('--cm-seen', seen + 'px');
+    }
+  }
+  if (window.visualViewport) for (const t of ['resize', 'scroll']) window.visualViewport.addEventListener(t, () => sheetRoom());
   /* Theme: 'auto' follows the OS (media query in SKIN); 'light'/'dark' is a stored override that beats it.
      Set on every shadow host so all surfaces flip together. */
   function paintTheme(host) { if (W.theme === 'light' || W.theme === 'dark') host.dataset.theme = W.theme; else delete host.dataset.theme; }

@@ -689,6 +689,10 @@ b,strong,h2,h3{font-weight:var(--cm-fw-strong)}
 .peek .mock{flex:1;min-height:32px;padding:6px var(--cm-s2);background:var(--cm-input);color:var(--cm-text-hint);border:1px solid var(--cm-border);border-radius:var(--cm-r-sm)}
 .peek .body{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 @keyframes cm-fade{from{opacity:0}}
+/* a note being written that a click or tap off it would drop: the bar shakes, as Figma's comment box does, so the first
+   tap visibly holds on (the field's warn flash alone went unseen, Phil 2026-12-16). Off with reduced motion, like all motion. */
+.composer.shake{animation:cm-shake calc(var(--cm-medium) * 1.4) var(--cm-ease)}
+@keyframes cm-shake{15%,55%{translate:-6px 0}35%,75%{translate:6px 0}}
 .who{display:flex;align-items:center;gap:var(--cm-s2);min-width:0}
 .who b{color:var(--cm-text-author);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .who time,.when time,.meta{font-size:var(--cm-fs-meta);color:var(--cm-text-meta)}
@@ -2029,18 +2033,22 @@ aside.fail .listing{display:none}
     const { card, field, save, err } = composerParts({ esc: () => { const back = d.back; dropDraft(); (back && back.isConnected ? back : pinTool).focus(); }, commit: () => commit() });
     d.field = field;
     let flash = 0;
+    /* the bar's shake and the field's warning flash: for an empty note, and for a first tap off a note with words in it */
+    const nudge = () => {
+      card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake');   // restarted, so each tap off shakes
+      clearTimeout(flash); field.classList.remove('warn-off'); field.classList.add('warn');
+      flash = setTimeout(() => { field.classList.add('warn-off'); field.classList.remove('warn'); flash = setTimeout(() => field.classList.remove('warn-off'), TIME.linger + 2 * TIME.settle); }, TIME.warnHold);
+    };
+    d.nudge = nudge;
     const commit = async () => {
       if (card.classList.contains('saving')) return;
       const text = field.value.trim();
-      if (!text) {
-        clearTimeout(flash); field.classList.remove('warn-off'); field.classList.add('warn'); field.focus(); err.textContent = 'A note cannot be empty.';
-        flash = setTimeout(() => { field.classList.add('warn-off'); field.classList.remove('warn'); flash = setTimeout(() => field.classList.remove('warn-off'), TIME.linger + 2 * TIME.settle); }, TIME.warnHold);
-        return;
-      }
+      if (!text) { nudge(); field.focus(); err.textContent = 'A note cannot be empty.'; return; }
       const now = clock();
       const entry2 = { v: FORMAT, id: newKey(), authorName: me.name, authorId: me.id, text: text.slice(0, OPTS.maxNote), created: now, updated: now,
         route: (routeChanged(), W.route), anchor: d.anchor, resolved: false, replies: [] };   // the address as it is now: a router may have changed it unheard
       if (me.avatar) entry2.authorAvatar = me.avatar;
+      d.parked = false;   // a save that fails leaves the words to be nudged again before a click off can drop them
       card.classList.add('saving'); card.classList.remove('failed'); field.readOnly = true; save.disabled = true; save.setAttribute('aria-busy', 'true');
       try { await depot.create(entry2); }
       catch (_) {
@@ -2115,6 +2123,22 @@ aside.fail .listing{display:none}
     }
     halt(evt);
     if (W.moving != null) { moveTo(W.moving, elm, evt.clientX, evt.clientY); return; }
+    /* A tap or click off a note being written backs out, as in Figma's and tldraw's comments, rather than moving it: on a
+       phone the sheet covers the launcher and there is no Escape. With words typed the first one only nudges the field (and
+       on a phone puts the keyboard away), so a stray tap loses nothing; the next one leaves. Placing stops too. A note already
+       saving is no longer being written: a click then chooses the next spot, as before. */
+    /* a double-click, or a drag over words to quote them, is choosing the spot again: it still moves the note there */
+    const choosing = evt.detail > 1 || (() => { const sel = window.getSelection && window.getSelection(); return !!sel && !sel.isCollapsed; })();
+    if (W.draft && !choosing && !(W.draft.field && W.draft.field.readOnly)) {
+      const d = W.draft, f = d.field;
+      if (f && f.value.trim() && !d.parked) {
+        d.parked = true; f.addEventListener('input', () => { d.parked = false; }, { once: true });
+        if (sheetMode()) f.blur(); else f.focus({ preventScroll: true });
+        if (d.nudge) d.nudge();
+        return;
+      }
+      dropDraft(); setAiming(false); return;
+    }
     if (W.openId) shutThread(false);
     beginDraft(evt, elm);
   };

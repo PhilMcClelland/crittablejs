@@ -466,6 +466,11 @@ const seeded = fail => `(() => { const rows = [
       await page.waitForTimeout(200);
       const c = (await q('.composer', 'el.getBoundingClientRect().bottom'))[0];
       assert(c > 700, 'with the keyboard gone the sheet returns to the bottom: ' + c);
+      /* iOS may pan the visible part down to the field: then less of the page's bottom is covered */
+      await page.evaluate(() => { Object.defineProperty(visualViewport, 'height', { get: () => 460, configurable: true }); Object.defineProperty(visualViewport, 'offsetTop', { get: () => 200, configurable: true }); visualViewport.dispatchEvent(new Event('scroll')); });
+      await page.waitForTimeout(200);
+      const d = (await q('.composer', '(r => [r.top, r.bottom])(el.getBoundingClientRect())'))[0];
+      assert(d && d[1] <= 660 && d[0] >= 200, 'the sheet sits in the panned visible part, 200 to 660: ' + JSON.stringify(d));
     });
     await scene('on a phone the add key leaves the panel shut', { viewport: { width: 390, height: 760 }, hasTouch: true, isMobile: true }, null, async ({ page, q, key }) => {
       await key('c', 500);

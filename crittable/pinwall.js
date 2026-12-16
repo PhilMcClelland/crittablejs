@@ -819,8 +819,6 @@ textarea.warn-off{transition:border-color var(--cm-linger) var(--cm-ease),box-sh
 .composer{width:340px;padding:0;background:var(--cm-overlay);overflow:hidden}
 .composer .strip{background:var(--cm-strip);padding:var(--cm-s2);display:flex;flex-direction:column;gap:var(--cm-s1);min-width:338px}
 .composer .err{padding:0 var(--cm-s1)}
-.composer .drop{display:none;flex:none}
-@media (pointer:coarse),(max-width:520px){.composer .drop{display:grid}}
 .thread .card-err{margin:0;padding:var(--cm-s2) var(--cm-s3) 0}
 .send{width:32px;height:32px;flex:none;display:grid;place-items:center;border:1px solid var(--cm-accent-edge);border-radius:var(--cm-r-md);font-size:16px;
   background:var(--cm-accent);color:var(--cm-on-accent);transition:background-color var(--cm-fast) var(--cm-ease),color var(--cm-fast) var(--cm-ease)}
@@ -2018,10 +2016,8 @@ aside.fail .listing{display:none}
           else if (evt.key === 'Enter' && !evt.shiftKey && !evt.isComposing) { halt(evt); on.commit(); }
         } } });
     const save = build('button', { class: 'send', type: 'button', disabled: true, 'aria-label': 'Save note', title: 'Save note', on: { click: () => on.commit() } }, icon('send'));
-    /* a touch screen has no Escape: the sheet carries its own way out, which also stops placing, so the next tap is the page's */
-    const drop = build('button', { class: 'icb drop', type: 'button', 'aria-label': 'Discard note', title: 'Discard note', on: { click: () => on.cancel() } }, icon('close'));
     const card = build('div', { class: 'card composer', role: 'dialog', 'aria-label': 'New note' },
-      build('div', { class: 'strip' }, build('div', { class: 'compose' }, drop, badge({ authorName: me.name, authorId: me.id }), field, save), out, err));
+      build('div', { class: 'strip' }, build('div', { class: 'compose' }, badge({ authorName: me.name, authorId: me.id }), field, save), out, err));
     counter(field, OPTS.maxNote, card, out); grows(field);
     card.addEventListener('pointerdown', evt => evt.stopPropagation());
     return { card, field, save, err, out };
@@ -2030,8 +2026,7 @@ aside.fail .listing{display:none}
     const d = W.draft;
     const shell = makeHost(topLayer() || modalHost() || document.body, OPTS.tagName + '-editor');
     composer = shell;
-    const { card, field, save, err } = composerParts({ esc: () => { const back = d.back; dropDraft(); (back && back.isConnected ? back : pinTool).focus(); },
-      cancel: () => { dropDraft(); if (W.placing) setAiming(false); }, commit: () => commit() });
+    const { card, field, save, err } = composerParts({ esc: () => { const back = d.back; dropDraft(); (back && back.isConnected ? back : pinTool).focus(); }, commit: () => commit() });
     d.field = field;
     let flash = 0;
     const commit = async () => {
@@ -2120,6 +2115,14 @@ aside.fail .listing{display:none}
     }
     halt(evt);
     if (W.moving != null) { moveTo(W.moving, elm, evt.clientX, evt.clientY); return; }
+    /* On a phone the sheet covers the launcher and there is no Escape, so a tap off the sheet backs out, as in Figma's
+       comments, rather than moving the note. With words typed the first tap only puts the keyboard away, so a stray tap
+       loses nothing; the next one leaves. */
+    if (W.draft && sheetMode()) {
+      const d = W.draft, f = d.field;
+      if (f && f.value.trim() && !d.parked) { d.parked = true; f.blur(); f.addEventListener('focus', () => { d.parked = false; }, { once: true }); return; }
+      dropDraft(); setAiming(false); return;
+    }
     if (W.openId) shutThread(false);
     beginDraft(evt, elm);
   };

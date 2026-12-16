@@ -472,17 +472,20 @@ const seeded = fail => `(() => { const rows = [
       const d = (await q('.composer', '(r => [r.top, r.bottom])(el.getBoundingClientRect())'))[0];
       assert(d && d[1] <= 660 && d[0] >= 200, 'the sheet sits in the panned visible part, 200 to 660: ' + JSON.stringify(d));
     });
-    await scene('on a phone a note being written can be thrown away, which also stops placing', { viewport: { width: 390, height: 760 }, hasTouch: true, isMobile: true }, null, async ({ page, q, key }) => {
+    await scene('on a phone a tap off the note sheet backs out; with words typed, the first tap only puts the keyboard away', { viewport: { width: 390, height: 760 }, hasTouch: true, isMobile: true }, null, async ({ page, q, key }) => {
+      const aiming = () => page.evaluate(() => document.documentElement.classList.contains('pw-aim'));
+      await key('c', 400); await page.touchscreen.tap(120, 300); await page.waitForTimeout(700);
+      await page.touchscreen.tap(200, 150); await page.waitForTimeout(500);
+      assert.strictEqual((await q('.composer')).length, 0, 'an empty note goes on a tap off it');
+      assert.strictEqual((await q('.pin')).length, 0, 'and its pin with it');
+      assert(!(await aiming()), 'placing has stopped, so the next tap is the page\'s');
       await key('c', 400); await page.touchscreen.tap(120, 300); await page.waitForTimeout(700);
       await page.locator('.composer textarea').fill('half a thought');
-      await page.locator('.composer .drop').tap(); await page.waitForTimeout(500);
-      assert.strictEqual((await q('.composer')).length, 0, 'the sheet is gone');
-      assert.strictEqual((await q('.pin')).length, 0, 'and its pin with it');
-      assert(!(await page.evaluate(() => document.documentElement.classList.contains('pw-aim'))), 'placing has stopped, so the next tap is the page\'s');
-    });
-    await scene('with a mouse the note bar has no discard button: Escape does that', {}, null, async ({ page, q, key }) => {
-      await key('c', 400); await page.mouse.click(300, 300); await page.waitForTimeout(700);
-      assert.strictEqual((await q('.composer .drop', 'getComputedStyle(el).display'))[0], 'none', 'hidden with a fine pointer');
+      await page.touchscreen.tap(200, 150); await page.waitForTimeout(400);
+      assert.strictEqual((await q('.composer textarea', 'el.value'))[0], 'half a thought', 'the first tap keeps the words');
+      await page.touchscreen.tap(200, 150); await page.waitForTimeout(500);
+      assert.strictEqual((await q('.composer')).length, 0, 'the second tap leaves');
+      assert(!(await aiming()), 'and placing has stopped');
     });
     await scene('on a phone the add key leaves the panel shut', { viewport: { width: 390, height: 760 }, hasTouch: true, isMobile: true }, null, async ({ page, q, key }) => {
       await key('c', 500);

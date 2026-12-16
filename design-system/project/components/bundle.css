@@ -258,8 +258,6 @@ textarea.warn-off{transition:border-color var(--cm-linger) var(--cm-ease),box-sh
 .composer{width:340px;padding:0;background:var(--cm-overlay);overflow:hidden}
 .composer .strip{background:var(--cm-strip);padding:var(--cm-s2);display:flex;flex-direction:column;gap:var(--cm-s1);min-width:338px}
 .composer .err{padding:0 var(--cm-s1)}
-.composer .drop{display:none;flex:none}
-@media (pointer:coarse),(max-width:520px){.composer .drop{display:grid}}
 .thread .card-err{margin:0;padding:var(--cm-s2) var(--cm-s3) 0}
 .send{width:32px;height:32px;flex:none;display:grid;place-items:center;border:1px solid var(--cm-accent-edge);border-radius:var(--cm-r-md);font-size:16px;
   background:var(--cm-accent);color:var(--cm-on-accent);transition:background-color var(--cm-fast) var(--cm-ease),color var(--cm-fast) var(--cm-ease)}

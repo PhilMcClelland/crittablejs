@@ -91,7 +91,8 @@ stateDiagram-v2
     On --> OverOwnUI: pointer over tool UI
     OverOwnUI --> On: pointer back on page
     TargetHint --> Draft: click on page
-    Draft --> Draft: click elsewhere moves the draft
+    Draft --> Draft: click off it with words typed (nudge; on a phone the keyboard goes)
+    Draft --> Off: click off it, empty or already nudged
     Draft --> On: Escape, or save done
     Draft --> Off: open an existing pin
 ```

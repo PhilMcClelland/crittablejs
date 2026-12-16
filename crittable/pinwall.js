@@ -2029,14 +2029,16 @@ aside.fail .listing{display:none}
     const { card, field, save, err } = composerParts({ esc: () => { const back = d.back; dropDraft(); (back && back.isConnected ? back : pinTool).focus(); }, commit: () => commit() });
     d.field = field;
     let flash = 0;
+    /* the field's warning flash: for an empty note, and for a first tap off a note with words in it */
+    const nudge = () => {
+      clearTimeout(flash); field.classList.remove('warn-off'); field.classList.add('warn');
+      flash = setTimeout(() => { field.classList.add('warn-off'); field.classList.remove('warn'); flash = setTimeout(() => field.classList.remove('warn-off'), TIME.linger + 2 * TIME.settle); }, TIME.warnHold);
+    };
+    d.nudge = nudge;
     const commit = async () => {
       if (card.classList.contains('saving')) return;
       const text = field.value.trim();
-      if (!text) {
-        clearTimeout(flash); field.classList.remove('warn-off'); field.classList.add('warn'); field.focus(); err.textContent = 'A note cannot be empty.';
-        flash = setTimeout(() => { field.classList.add('warn-off'); field.classList.remove('warn'); flash = setTimeout(() => field.classList.remove('warn-off'), TIME.linger + 2 * TIME.settle); }, TIME.warnHold);
-        return;
-      }
+      if (!text) { nudge(); field.focus(); err.textContent = 'A note cannot be empty.'; return; }
       const now = clock();
       const entry2 = { v: FORMAT, id: newKey(), authorName: me.name, authorId: me.id, text: text.slice(0, OPTS.maxNote), created: now, updated: now,
         route: (routeChanged(), W.route), anchor: d.anchor, resolved: false, replies: [] };   // the address as it is now: a router may have changed it unheard
@@ -2115,12 +2117,18 @@ aside.fail .listing{display:none}
     }
     halt(evt);
     if (W.moving != null) { moveTo(W.moving, elm, evt.clientX, evt.clientY); return; }
-    /* On a phone the sheet covers the launcher and there is no Escape, so a tap off the sheet backs out, as in Figma's
-       comments, rather than moving the note. With words typed the first tap only puts the keyboard away, so a stray tap
-       loses nothing; the next one leaves. */
-    if (W.draft && sheetMode()) {
+    /* A tap or click off a note being written backs out, as in Figma's and tldraw's comments, rather than moving it: on a
+       phone the sheet covers the launcher and there is no Escape. With words typed the first one only nudges the field (and
+       on a phone puts the keyboard away), so a stray tap loses nothing; the next one leaves. Placing stops too. A note already
+       saving is no longer being written: a click then chooses the next spot, as before. */
+    if (W.draft && !(W.draft.field && W.draft.field.readOnly)) {
       const d = W.draft, f = d.field;
-      if (f && f.value.trim() && !d.parked) { d.parked = true; f.blur(); f.addEventListener('focus', () => { d.parked = false; }, { once: true }); return; }
+      if (f && f.value.trim() && !d.parked) {
+        d.parked = true; f.addEventListener('input', () => { d.parked = false; }, { once: true });
+        if (sheetMode()) f.blur(); else f.focus({ preventScroll: true });
+        if (d.nudge) d.nudge();
+        return;
+      }
       dropDraft(); setAiming(false); return;
     }
     if (W.openId) shutThread(false);

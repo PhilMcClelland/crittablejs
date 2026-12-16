@@ -2043,6 +2043,7 @@ aside.fail .listing{display:none}
       const entry2 = { v: FORMAT, id: newKey(), authorName: me.name, authorId: me.id, text: text.slice(0, OPTS.maxNote), created: now, updated: now,
         route: (routeChanged(), W.route), anchor: d.anchor, resolved: false, replies: [] };   // the address as it is now: a router may have changed it unheard
       if (me.avatar) entry2.authorAvatar = me.avatar;
+      d.parked = false;   // a save that fails leaves the words to be nudged again before a click off can drop them
       card.classList.add('saving'); card.classList.remove('failed'); field.readOnly = true; save.disabled = true; save.setAttribute('aria-busy', 'true');
       try { await depot.create(entry2); }
       catch (_) {
@@ -2121,7 +2122,9 @@ aside.fail .listing{display:none}
        phone the sheet covers the launcher and there is no Escape. With words typed the first one only nudges the field (and
        on a phone puts the keyboard away), so a stray tap loses nothing; the next one leaves. Placing stops too. A note already
        saving is no longer being written: a click then chooses the next spot, as before. */
-    if (W.draft && !(W.draft.field && W.draft.field.readOnly)) {
+    /* a double-click, or a drag over words to quote them, is choosing the spot again: it still moves the note there */
+    const choosing = evt.detail > 1 || (() => { const sel = window.getSelection && window.getSelection(); return !!sel && !sel.isCollapsed; })();
+    if (W.draft && !choosing && !(W.draft.field && W.draft.field.readOnly)) {
       const d = W.draft, f = d.field;
       if (f && f.value.trim() && !d.parked) {
         d.parked = true; f.addEventListener('input', () => { d.parked = false; }, { once: true });

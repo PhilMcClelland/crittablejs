@@ -483,7 +483,7 @@ const seeded = fail => `(() => { const rows = [
       await page.locator('.composer textarea').fill('half a thought');
       await page.touchscreen.tap(200, 150); await page.waitForTimeout(400);
       assert.strictEqual((await q('.composer textarea', 'el.value'))[0], 'half a thought', 'the first tap keeps the words');
-      assert((await q('.composer textarea', 'el.className'))[0].includes('warn'), 'and nudges the field');
+      assert((await q('.composer textarea', '[el.classList.contains("warn"), el.matches(":focus")]'))[0].join() === 'true,false', 'and nudges the field, with the keyboard put away');
       await page.touchscreen.tap(200, 150); await page.waitForTimeout(500);
       assert.strictEqual((await q('.composer')).length, 0, 'the second tap leaves');
       assert(!(await aiming()), 'and placing has stopped');
@@ -497,12 +497,18 @@ const seeded = fail => `(() => { const rows = [
       await key('c', 400); await page.mouse.click(300, 300); await page.waitForTimeout(700);
       await page.keyboard.type('half a thought');
       await page.mouse.click(600, 200); await page.waitForTimeout(300);
-      const f = (await q('.composer textarea', '[el.value, el.className, el.matches(":focus")]'))[0];
-      assert(f && f[0] === 'half a thought' && f[1].includes('warn') && f[2], 'the first click keeps the words, nudges the field and keeps it focused: ' + JSON.stringify(f));
+      const f = (await q('.composer textarea', '[el.value, el.classList.contains("warn"), el.matches(":focus")]'))[0];
+      assert(f && f[0] === 'half a thought' && f[1] && f[2], 'the first click keeps the words, nudges the field and keeps it focused: ' + JSON.stringify(f));
       await page.keyboard.type('!'); await page.mouse.click(600, 200); await page.waitForTimeout(300);
       assert.strictEqual((await q('.composer')).length, 1, 'typing again earns another nudge before leaving');
       await page.mouse.click(600, 200); await page.waitForTimeout(400);
       assert.strictEqual((await q('.composer')).length, 0, 'the next click leaves');
+      /* a double-click on words is choosing the spot, not leaving */
+      await key('c', 400);
+      const w = await page.locator('text=Order a bunch').first().boundingBox();
+      await page.mouse.dblclick(w.x + 20, w.y + 10); await page.waitForTimeout(700);
+      assert.strictEqual((await q('.composer')).length, 1, 'a double-click keeps a note being written');
+      assert(await aiming(), 'and placing goes on');
     });
     await scene('on a phone the add key leaves the panel shut', { viewport: { width: 390, height: 760 }, hasTouch: true, isMobile: true }, null, async ({ page, q, key }) => {
       await key('c', 500);

@@ -163,7 +163,15 @@ async function boot(backend, opts, user = { id: 'me', name: 'Tester' }, kept = {
   vm.runInThisContext(SRC, { filename: 'pinwall.js' });
   await settle();
   const host = document.body.children.find(c => c.localName === 'pin-note-board');
-  return { root: host.shadowRoot, target, host };
+  /* pins at rest, and the wash, live in the page layer (pin-note-board-layer, see "layers" in pinwall.js); the rest in the
+     tool's own root. The tests ask one root for all of it. */
+  const own = host.shadowRoot, layers = () => walk(document).filter(e => e.localName === 'pin-note-board-layer' && e.shadowRoot).map(e => e.shadowRoot);
+  const root = new Proxy(own, { get(t, k) {
+    if (k === 'querySelectorAll') return sel => [own, ...layers()].flatMap(r => r.querySelectorAll(sel));
+    if (k === 'querySelector') return sel => { for (const r of [own, ...layers()]) { const hit = r.querySelector(sel); if (hit) return hit; } return null; };
+    const v = Reflect.get(t, k, t); return typeof v === 'function' ? v.bind(t) : v;
+  } });
+  return { root, target, host };
 }
 const memoryBackend = (seed, hooks = {}) => {
   const rows = JSON.parse(JSON.stringify(seed || []));

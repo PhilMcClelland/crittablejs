@@ -119,11 +119,13 @@ const harness = (page, base) => {
   t.threads = () => page.evaluate(() => (window.__gauntlet ? window.__gauntlet.threads() : []));
   t.pin = async note => page.evaluate(n => {
     const h = document.querySelector('pin-note-board'); if (!h || !h.shadowRoot) return null;
-    const el = [...h.shadowRoot.querySelectorAll('.pin:not(.draft)')].find(e => new RegExp('^Note ' + n + ' by').test(e.getAttribute('aria-label') || ''));
+    /* pins live in the tool's root, in the page layer, or in a scroll box's layer (pin-note-board-layer), maybe inside the page's own shadow roots */
+    const ourPins = (r = document, o = []) => { for (const e of r.querySelectorAll('*')) if (e.shadowRoot) { if (/^pin-note-board(-layer)?$/.test(e.localName)) o.push(...e.shadowRoot.querySelectorAll('.pin:not(.draft)')); else ourPins(e.shadowRoot, o); } return o; };
+    const el = ourPins().find(e => new RegExp('^Note ' + n + ' by').test(e.getAttribute('aria-label') || ''));
     if (!el) return { visible: false, present: false };
     const r = el.getBoundingClientRect(), cs = getComputedStyle(el), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
     const visible = cs.visibility === 'visible' && cs.display !== 'none' && Number(cs.opacity) > 0.05 && cx > -50 && cy > -50 && cx < innerWidth + 50 && cy < innerHeight + 50;
-    const top = visible && cx >= 0 && cy >= 0 && cx < innerWidth && cy < innerHeight ? document.elementFromPoint(cx, cy) === h : null;
+    const top = visible && cx >= 0 && cy >= 0 && cx < innerWidth && cy < innerHeight ? el.getRootNode().host === (function deep(x, y, d) { const a = d.elementFromPoint(x, y); return a && a.shadowRoot && !/^pin-note-board/.test(a.localName) && a.shadowRoot.elementFromPoint ? deep(x, y, a.shadowRoot) || a : a; })(cx, cy, document) : null;
     return { present: true, visible, cx, cy, top };
   }, note.n);
   /* where the pin should be: the same spot on the element (scaled with the element when byShare, for a zoomed box) */

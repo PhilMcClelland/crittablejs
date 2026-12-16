@@ -256,6 +256,53 @@ add('sticky-fixed/scroll-stage', 'scroll-driven stage: a note on scene 3 hides a
   await t.openFromList(n); await t.opened(n); t.check(await t.visible('scene3'), 'scene 3 was not brought back'); await t.on(n);
 }, { viewport: { width: 1280, height: 800 } });
 
+/* where a pin sits (pinwall.js, "layers"): the host of the root the pin is drawn in */
+const pinHome = (t, n) => t.page.evaluate(n => {
+  const find = (r, o = []) => { for (const e of r.querySelectorAll('*')) if (e.shadowRoot) { if (/^pin-note-board(-layer)?$/.test(e.localName)) o.push(...e.shadowRoot.querySelectorAll('.pin:not(.draft)')); else find(e.shadowRoot, o); } return o; };
+  const p = find(document).find(e => new RegExp('^Note ' + n + ' by').test(e.getAttribute('aria-label') || '')); if (!p) return null;
+  const h = p.getRootNode().host; return { tag: h.localName, inBox: h.parentNode && h.parentNode.dataset ? h.parentNode.dataset.g || null : null };
+}, n.n);
+const sideways = t => t.page.evaluate(() => [document.documentElement.scrollWidth, ...[...document.querySelectorAll('.box')].map(b => b.scrollWidth)]);
+add('layers/positioned-box', 'a pin in a positioned scroll box sits in the box\'s own layer, moves with its row and hides when the row leaves the box', async t => {
+  await t.go(F + 'layers/'); const n = await t.place('prow'); await t.wait(300);
+  const h = await pinHome(t, n); t.check(h && h.tag === 'pin-note-board-layer' && h.inBox === 'pbox', 'the pin is not in the box\'s layer: ' + JSON.stringify(h));
+  await t.scrollEl('pbox', 60); await t.on(n, 'box scrolled a little', { onTop: true });
+  /* out of the box's sight the pin is clipped by the box (it keeps its place, so it slides back in with the row): not drawn
+     means nothing of ours is hit at its spot, whatever its visibility says */
+  await t.scrollEl('pbox', 'max'); await t.wait(300);
+  { const p = await t.pin(n); t.check(!p.visible || p.top === false, 'row scrolled out of the box: the pin is still drawn'); }
+  await t.scrollEl('pbox', 0); await t.on(n, 'box scrolled back');
+});
+add('layers/raised-row', 'a pin in a positioned box is drawn over a row raised with z-index', async t => {
+  await t.go(F + 'layers/'); const n = await t.place('prow-raised'); await t.wait(300); await t.on(n, 'on the raised row', { onTop: true });
+  await t.scrollEl('pbox', 30); await t.on(n, 'box scrolled', { onTop: true });
+});
+add('layers/plain-box', 'a pin in a scroll box that is not positioned stays on the window and still follows its row', async t => {
+  await t.go(F + 'layers/'); const n = await t.place('urow'); await t.wait(300);
+  const h = await pinHome(t, n); t.check(h && h.tag === 'pin-note-board', 'expected the pin on the window, it is in ' + JSON.stringify(h));
+  await t.scrollEl('ubox', 40); await t.on(n, 'box scrolled');
+});
+add('layers/sticky-target', 'a pin on a sticky header stays on it while the page scrolls', async t => {
+  await t.go(F + 'layers/'); const n = await t.place('sticky-target');
+  for (const y of [300, 900]) { await t.scrollWin(y); await t.on(n, 'at scroll ' + y); }
+  const h = await pinHome(t, n); t.check(h && h.tag === 'pin-note-board', 'expected the pin on the window, it is in ' + JSON.stringify(h));
+});
+add('layers/rebuilt-box', 'a box rebuilt every 1.5s throws our layer away: the pin is put back on its row', async t => {
+  await t.go(F + 'layers/'); const n = await t.place('rrow'); await t.wait(3600);
+  await t.on(n, 'after two rebuilds');
+});
+add('layers/click-stays-ours', 'a click on a pin in a scroll box opens its note and never reaches the box\'s own click handler', async t => {
+  await t.go(F + 'layers/'); const n = await t.place('prow'); await t.wait(300);
+  await t.page.evaluate(() => { window.__boxClicks = 0; }); await t.page.keyboard.press('Escape'); await t.wait(200);
+  const p = await t.pin(n); await t.page.mouse.click(p.cx, p.cy); await t.wait(500);
+  await t.opened(n); t.check(await t.page.evaluate(() => window.__boxClicks) === 0, 'the box heard the click on the pin');
+});
+add('layers/no-sideways-scroll', 'a pin near the right edge of the page or of a box never makes either scroll sideways', async t => {
+  await t.go(F + 'layers/'); const before = await sideways(t);
+  await t.place('wide', { fx: 0.995 }); await t.into('prow-edge'); await t.place('prow-edge', { fx: 0.995 }); await t.wait(500);
+  const after = await sideways(t); t.check(JSON.stringify(before) === JSON.stringify(after), 'scroll widths changed: ' + JSON.stringify(before) + ' -> ' + JSON.stringify(after));
+});
+
 /* ---------- panelling ---------- */
 add('tabs/reveal-tab', 'tabs that answer crittable:reveal: opening a note on a hidden tab switches to it', async t => {
   await t.go(F + 'tabs/'); await t.page.click('#tabs-polite [data-for="t-billing"]'); const n = await t.place('polite-tab');
@@ -485,7 +532,7 @@ add('iframe/frame-own-tool', 'a frame that loads the tool itself: a note placed 
   await t.page.keyboard.type('note inside the frame'); await t.page.keyboard.press('Enter'); await t.wait(900);
   const th = await f2.evaluate(() => JSON.parse(localStorage.getItem('gauntlet-iframe-inner.threads') || '[]'));
   t.check(th.length === 1, 'the frame\'s tool made ' + th.length + ' notes');
-  const where = async () => f2.evaluate(() => { const el = document.querySelector('[data-g="inner-copy"]').getBoundingClientRect(); const p = [...document.querySelector('pin-note-board').shadowRoot.querySelectorAll('.pin:not(.draft)')].map(x => x.getBoundingClientRect()).find(r => r.width); return p ? Math.round(p.top - el.top) : null; });
+  const where = async () => f2.evaluate(() => { const el = document.querySelector('[data-g="inner-copy"]').getBoundingClientRect(); const ourPins2 = (r = document, o = []) => { for (const e of r.querySelectorAll('*')) if (e.shadowRoot) { if (/^pin-note-board(-layer)?$/.test(e.localName)) o.push(...e.shadowRoot.querySelectorAll('.pin:not(.draft)')); else ourPins2(e.shadowRoot, o); } return o; }; const p = ourPins2().map(x => x.getBoundingClientRect()).find(r => r.width); return p ? Math.round(p.top - el.top) : null; });
   const g1 = await where(); t.check(g1 !== null, 'no pin drawn in the frame');
   await f2.evaluate(() => window.scrollBy(0, 40)); await t.wait(500);
   const g2 = await where(); t.check(g2 !== null && Math.abs(g2 - g1) <= 2, 'the pin did not follow the frame\'s scroll (' + g1 + ' then ' + g2 + ')');
@@ -497,15 +544,18 @@ add('iframe/frame-own-tool', 'a frame that loads the tool itself: a note placed 
 const track = async (t, note, ms, during) => {
   const run = t.page.evaluate(([n, g, ms]) => new Promise(done => {
     const host = document.querySelector('pin-note-board'), el = document.querySelector('[data-g="' + g + '"]');
-    const pinEl = () => [...host.shadowRoot.querySelectorAll('.pin:not(.draft)')].find(e => new RegExp('^Note ' + n + ' by').test(e.getAttribute('aria-label') || ''));
+    const ourPins = (r = document, o = []) => { for (const e of r.querySelectorAll('*')) if (e.shadowRoot) { if (/^pin-note-board(-layer)?$/.test(e.localName)) o.push(...e.shadowRoot.querySelectorAll('.pin:not(.draft)')); else ourPins(e.shadowRoot, o); } return o; };
+    const pinEl = () => ourPins().find(e => new RegExp('^Note ' + n + ' by').test(e.getAttribute('aria-label') || ''));
     let base = null, worst = 0, frames = 0, hidden = 0, moved = 0, last = null; const end = performance.now() + ms;
+    /* measured in a task after each frame, so what is compared is what was painted: inside a frame callback the answer
+       would depend on whether the tool's own callback for that frame happened to be queued before this one or after */
     (function f() {
       const p = pinEl(), a = el.getBoundingClientRect();
       if (!p || getComputedStyle(p).visibility !== 'visible') hidden++;
       else { const b = p.getBoundingClientRect(), d = [b.left - a.left, b.top - a.top];
         if (!base) base = d; worst = Math.max(worst, Math.hypot(d[0] - base[0], d[1] - base[1])); }
       if (last) moved = Math.max(moved, Math.hypot(a.left - last[0], a.top - last[1])); if (!last) last = [a.left, a.top];
-      frames++; if (performance.now() < end) requestAnimationFrame(f); else done({ worst: Math.round(worst * 10) / 10, frames, hidden, moved: Math.round(moved) });
+      frames++; if (performance.now() < end) requestAnimationFrame(() => setTimeout(f, 0)); else done({ worst: Math.round(worst * 10) / 10, frames, hidden, moved: Math.round(moved) });
     })();
   }), [note.n, note.g, ms]);
   if (during) { await t.wait(60); await during(); }

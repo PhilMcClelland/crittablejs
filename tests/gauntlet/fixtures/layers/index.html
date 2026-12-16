@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/tests/gauntlet/fixtures/fixture.css"><title>Scroll boxes, a sticky header and a re-render</title>
+<style>
+.shead{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid #ddd;padding:14px 20px;display:flex;gap:16px;align-items:center}
+.wrap{max-width:900px;margin:0 auto;padding:20px}
+.box{height:220px;overflow:auto;border:1px solid #ccc;border-radius:8px;margin:16px 0;background:#fafafa}
+.positioned{position:relative}
+.row{padding:12px 14px;border-bottom:1px solid #eee;background:#fff}
+.positioned .row{position:relative}
+.positioned .row.raised{z-index:1;background:#fffbe6}
+.row:last-child{border-bottom:0}
+.wide{padding:14px;background:#eef;text-align:right}
+.tall{height:900px}
+</style>
+<script src="/tests/gauntlet/kit.js" data-group="layers"></script></head>
+<body>
+<div class="shead"><b>Layers</b><button data-g="sticky-target">Sticky header button</button></div>
+<div class="wrap">
+<p class="wide" data-g="wide">A full-width strip: a note near its right edge must not make the page scroll sideways.</p>
+<h2>A positioned scroll box</h2>
+<div class="box positioned" data-g="pbox">
+  <div class="row">Positioned row 1</div><div class="row">Positioned row 2</div>
+  <div class="row raised" data-g="prow-raised">Positioned row 3, raised with z-index 1</div>
+  <div class="row" data-g="prow">Positioned row 4: pin me</div>
+  <div class="row">Positioned row 5</div><div class="row">Positioned row 6</div><div class="row">Positioned row 7</div>
+  <div class="row">Positioned row 8</div><div class="row">Positioned row 9</div>
+  <div class="row" data-g="prow-edge" style="text-align:right">Positioned row 10, its words at the right edge</div>
+</div>
+<h2>A scroll box that is not positioned</h2>
+<div class="box" data-g="ubox">
+  <div class="row">Plain row 1</div><div class="row">Plain row 2</div><div class="row" data-g="urow">Plain row 3: pin me</div>
+  <div class="row">Plain row 4</div><div class="row">Plain row 5</div><div class="row">Plain row 6</div><div class="row">Plain row 7</div><div class="row">Plain row 8</div>
+</div>
+<h2>A positioned scroll box rebuilt every 1.5s (as a framework re-render does)</h2>
+<div class="box positioned" id="rebuilt" data-g="rbox"></div>
+<div class="tall"></div>
+</div>
+<script>
+/* the box handles clicks on its rows, as a list with click-to-select does: a click on a pin must not count */
+window.__boxClicks = 0; document.querySelector('[data-g="pbox"]').addEventListener('click', function () { window.__boxClicks++; });
+/* like a framework that owns the box: it throws away every child, ours included, and draws the rows again */
+(function () {
+  const box = document.getElementById('rebuilt');
+  const draw = () => box.replaceChildren(...Array.from({ length: 8 }, (_, i) => { const d = document.createElement('div'); d.className = 'row'; d.textContent = 'Rebuilt row ' + (i + 1) + (i === 2 ? ': pin me' : ''); if (i === 2) d.dataset.g = 'rrow'; return d; }));
+  draw(); setInterval(draw, 1500);
+})();
+</script>
+<script src="/crittable/crittable.js"></script>
+</body></html>

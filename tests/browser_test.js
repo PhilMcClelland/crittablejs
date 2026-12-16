@@ -455,6 +455,18 @@ const seeded = fail => `(() => { const rows = [
       const nm = (await q('.you .namefield', '[parseFloat(getComputedStyle(el).fontSize), Math.round(el.getBoundingClientRect().height)]'))[0];
       assert(nm && nm[0] >= 16 && nm[1] >= 40, 'the name field is 16px and 40px tall: ' + JSON.stringify(nm));
     });
+    await scene('on a phone the note sheet rises above the keyboard and fits what is left', { viewport: { width: 390, height: 760 }, hasTouch: true, isMobile: true }, null, async ({ page, q, key }) => {
+      await key('c', 400); await page.touchscreen.tap(120, 300); await page.waitForTimeout(700);
+      /* a test browser opens no keyboard: stand one in, 300px tall, as the visual viewport reports it */
+      await page.evaluate(() => { Object.defineProperty(visualViewport, 'height', { get: () => 460, configurable: true }); visualViewport.dispatchEvent(new Event('resize')); });
+      await page.waitForTimeout(200);
+      const b = (await q('.composer', '(r => [r.top, r.bottom])(el.getBoundingClientRect())'))[0];
+      assert(b && b[1] <= 460 && b[0] >= 0, 'the sheet sits above the keyboard: ' + JSON.stringify(b));
+      await page.evaluate(() => { delete visualViewport.height; visualViewport.dispatchEvent(new Event('resize')); });
+      await page.waitForTimeout(200);
+      const c = (await q('.composer', 'el.getBoundingClientRect().bottom'))[0];
+      assert(c > 700, 'with the keyboard gone the sheet returns to the bottom: ' + c);
+    });
     await scene('on a phone the add key leaves the panel shut', { viewport: { width: 390, height: 760 }, hasTouch: true, isMobile: true }, null, async ({ page, q, key }) => {
       await key('c', 500);
       assert(await aiming(page), 'placing starts'); assert.strictEqual((await q('aside', 'el.classList.contains("shut")'))[0], true, 'and the panel does not cover the page being aimed at');

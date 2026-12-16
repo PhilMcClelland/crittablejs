@@ -2,6 +2,12 @@
 
 A page runs the version its script tag names (the `@v…` in a hosted address), or the version of the folder that was copied. `data-version` on the tool's element says which.
 
+## 0.7.2
+
+A note being written can be left without saving it, on a phone too. Notes, places and stores are as in 0.7.1.
+
+- **A click or tap off a note being written backs out.** It used to move the note to the new spot, so on a phone, where the note covers the launcher and there is no Escape, a started note could only be saved. Now the note and its pin go and placing stops. With words typed, the first click only shakes the note (and on a phone puts the keyboard away), so a stray tap loses nothing; the next one leaves. A double-click, or a drag over words to quote them, still chooses the spot again.
+
 ## 0.7.1
 
 Two fixes to how the tool looks and where it sits. Notes, places and stores are as in 0.7.0.

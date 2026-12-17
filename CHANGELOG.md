@@ -2,6 +2,14 @@
 
 A page runs the version its script tag names (the `@v…` in a hosted address), or the version of the folder that was copied. `data-version` on the tool's element says which.
 
+## 0.8.0
+
+Pins on the page now scroll with it. Notes, places and stores are as in 0.7.2.
+
+- **Pins on the page no longer trail a scroll.** They used to be placed again on every frame, so a fast scroll left them a frame behind their spot, up to 30px off. Now the tool's own element is a layer that scrolls with the page, and the browser moves those pins itself: they stay on their spot, and scrolling with 200 pins costs about a tenth of what it did. Pins in scroll boxes, on fixed or sticky parts, and on moving or transformed parts are still placed every frame, as before. The page still gets just the one element of the tool's, at the end of `<body>`.
+- **A page that zooms its `<body>` with CSS no longer scales the tool,** and its pins land on their spots.
+- **If your site allows the tool's stylesheet by its hash** in a Content-Security-Policy, the hash has changed: allow the new one.
+
 ## 0.7.2
 
 A note being written can be left without saving it, on a phone too. Notes, places and stores are as in 0.7.1.

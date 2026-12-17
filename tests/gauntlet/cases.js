@@ -341,23 +341,25 @@ add('layers/page-untouched', 'with pins in every kind of box, nothing of ours is
 });
 /* every pin drawn on the page sits on its own note's spot: its middle is the same small step from the spot for all of them
    (the pin's own shape), within 1px. Pins are known by number, and a note's number is its place by time */
-const allOnSpot = (t, msg) => t.page.evaluate(() => {
-  const list = JSON.parse(localStorage.getItem('gauntlet-layers-many.threads') || '[]').sort((a, b) => a.created - b.created);
+const allOnSpot = (t, msg, key = 'gauntlet-layers-many.threads', least = 5) => t.page.evaluate(key => {
+  const list = JSON.parse(localStorage.getItem(key) || '[]').sort((a, b) => a.created - b.created);
   const roots = [...document.querySelectorAll('pin-note-board')].map(e => e.shadowRoot);
+  /* a zoomed element is drawn bigger than its own size: its spot scales with it */
+  const k = (el, b) => el.offsetWidth > 0 ? b.width / el.offsetWidth : 1;
   const out = [];
   for (const r of roots) for (const p of r.querySelectorAll('.pin:not(.draft)')) {
     if (getComputedStyle(p).visibility !== 'visible') continue;
     const pr = p.getBoundingClientRect(); if (pr.bottom < 0 || pr.top > innerHeight || pr.right < 0 || pr.left > innerWidth) continue;
     const m = /^Note (\d+) by/.exec(p.getAttribute('aria-label') || ''); const th = m && list[+m[1] - 1]; if (!th) { out.push({ n: m && m[1], bad: 'no note' }); continue; }
     const b = document.querySelector(th.anchor.v).getBoundingClientRect();
-    out.push({ n: +m[1], dx: pr.left + pr.width / 2 - (b.left + th.anchor.dx), dy: pr.top + pr.height / 2 - (b.top + th.anchor.dy) });
+    out.push({ n: +m[1], dx: pr.left + pr.width / 2 - (b.left + th.anchor.dx * k(document.querySelector(th.anchor.v), b)), dy: pr.top + pr.height / 2 - (b.top + th.anchor.dy * k(document.querySelector(th.anchor.v), b)) });
   }
   return out;
-}).then(out => {
+}, key).then(out => {
   const ok = out.filter(o => !o.bad); const med = k => ok.map(o => o[k]).sort((a, b) => a - b)[Math.floor(ok.length / 2)];
   const mx = med('dx'), my = med('dy');
   const off = out.filter(o => o.bad || Math.abs(o.dx - mx) > 1 || Math.abs(o.dy - my) > 1 || Math.abs(mx) > 32 || Math.abs(my) > 32);
-  t.check(out.length >= 5, msg + ': only ' + out.length + ' pins drawn');
+  t.check(out.length >= least, msg + ': only ' + out.length + ' pins drawn');
   t.check(!off.length, msg + ': ' + off.length + ' of ' + out.length + ' pins are off their spots (usual step ' + mx.toFixed(1) + ',' + my.toFixed(1) + '): ' + JSON.stringify(off.slice(0, 5).map(o => o.bad ? o : { n: o.n, dx: +o.dx.toFixed(1), dy: +o.dy.toFixed(1) })));
   return out.length;
 });
@@ -391,6 +393,79 @@ add('layers/body-moved', 'a page whose body is positioned and has margins: every
   await t.panel(true); await t.wait(400);
   const r = await t.page.evaluate(() => { const a = document.querySelector('pin-note-board').shadowRoot.querySelector('aside'); const b = a.getBoundingClientRect(); return [Math.round(b.top), Math.round(b.bottom), innerHeight]; });
   t.check(r[0] === 0 && r[1] === r[2], 'the panel left the window: top ' + r[0] + ', bottom ' + r[1] + ' of ' + r[2]);
+});
+/* the page's scroll size, against what it was before the tool loaded (window.__extent in odd.html) */
+const sameExtent = (t, msg) => t.page.evaluate(() => { const d = document.documentElement; return { was: window.__extent, now: [d.scrollWidth, d.scrollHeight, document.body.scrollWidth, document.body.scrollHeight] }; })
+  .then(r => t.check(JSON.stringify(r.was) === JSON.stringify(r.now), msg + ': the page\'s scroll size changed from ' + JSON.stringify(r.was) + ' to ' + JSON.stringify(r.now)));
+const ODD = 'gauntlet-layers-odd.threads';
+add('layers/edge-pins', 'pins at the far right and the very bottom, and notes whose element is gone, never make the page scroll further', async t => {
+  await t.go(F + 'layers/odd.html?mode=edge', { boot: 2500 }); await t.wait(800);
+  await sameExtent(t, 'at rest'); await allOnSpot(t, 'at rest', ODD);
+  /* drawn and hit where it stands: on the page, not cut off by the page's edge */
+  const drawn = n => t.page.evaluate(n => [...document.querySelector('pin-note-board').shadowRoot.querySelectorAll('.pin')].some(p => new RegExp('^Note ' + n + ' by').test(p.getAttribute('aria-label')) && getComputedStyle(p).visibility === 'visible' && (r => document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === document.querySelector('pin-note-board'))(p.getBoundingClientRect())), n);
+  await t.page.evaluate(() => scrollTo(document.documentElement.scrollWidth, document.documentElement.scrollHeight)); await t.wait(800);
+  await sameExtent(t, 'scrolled to the far corner'); await allOnSpot(t, 'scrolled to the far corner', ODD, 1);
+  t.check(await drawn(122), 'the pin at the far right, near the bottom, is not drawn whole');
+  await t.page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight)); await t.wait(800);
+  await sameExtent(t, 'scrolled to the bottom'); await allOnSpot(t, 'scrolled to the bottom', ODD);
+  t.check(await drawn(123) && await drawn(124), 'the pins on the last thing on the page are not drawn whole');
+});
+add('layers/body-scrolls-window', 'html, body { height: 100% } with body { overflow: auto }: the window scrolls, and pins stay on their spots', async t => {
+  await t.go(F + 'layers/odd.html?mode=bodyscroll', { boot: 2500 }); await t.wait(800);
+  await allOnSpot(t, 'at rest', ODD);
+  await t.page.mouse.move(640, 400); await t.page.mouse.wheel(0, 1200); await t.wait(800);
+  const y = await t.page.evaluate(() => [scrollY, document.body.scrollTop]); t.check(y[0] + y[1] > 500, 'the page did not scroll: ' + y);
+  await allOnSpot(t, 'after a wheel', ODD); await sameExtent(t, 'after a wheel');
+  /* the window scrolls, so these pins are held to the page (the browser scrolls them), not chased frame by frame */
+  const held = await t.page.evaluate(() => [...document.querySelector('pin-note-board').shadowRoot.querySelectorAll('.pin')].filter(p => getComputedStyle(p).visibility === 'visible').every(p => p.classList.contains('inpage')));
+  t.check(held, 'pins on a page whose window scrolls are on the window, not held to the page');
+});
+add('layers/body-is-a-box', 'html { overflow: hidden } with body { overflow: auto }: the body scrolls on its own, and pins stay on their spots', async t => {
+  await t.go(F + 'layers/odd.html?mode=bodybox', { boot: 2500 }); await t.wait(800);
+  await allOnSpot(t, 'at rest', ODD);
+  await t.page.mouse.move(640, 400); await t.page.mouse.wheel(0, 1200); await t.wait(800);
+  const y = await t.page.evaluate(() => [scrollY, document.body.scrollTop]); t.check(y[0] === 0 && y[1] > 500, 'expected the body to scroll, not the window: ' + y);
+  await allOnSpot(t, 'after the body scrolled', ODD); await sameExtent(t, 'after the body scrolled');
+});
+add('layers/zoomed-body', 'body { zoom: 1.5 }: every pin on its spot, at rest and scrolled, and no added scroll', async t => {
+  await t.go(F + 'layers/odd.html?mode=zoom', { boot: 2500 }); await t.wait(800);
+  await allOnSpot(t, 'at rest', ODD); await sameExtent(t, 'at rest');
+  await t.page.mouse.move(640, 400); await t.page.mouse.wheel(0, 1500); await t.wait(800);
+  await allOnSpot(t, 'scrolled', ODD); await sameExtent(t, 'scrolled');
+});
+add('layers/rtl-page', 'dir=rtl, a page that scrolls sideways to the left: every pin on its spot, scrolled both ways, and no added scroll', async t => {
+  await t.go(F + 'layers/odd.html?mode=rtl', { boot: 2500 }); await t.wait(800);
+  await allOnSpot(t, 'at rest', ODD); await sameExtent(t, 'at rest');
+  await t.page.evaluate(() => scrollTo(-200, 900)); await t.wait(800);
+  await allOnSpot(t, 'scrolled a little left and down', ODD); await sameExtent(t, 'scrolled a little left and down');
+  /* all the way left: the note on the element out there, past the page's origin, is drawn on it */
+  await t.page.evaluate(() => scrollTo(-99999, 0)); await t.wait(800);
+  const x = await t.page.evaluate(() => scrollX); t.check(x < -800, 'the page did not scroll left: ' + x);
+  const far = await t.page.evaluate(() => [...document.querySelector('pin-note-board').shadowRoot.querySelectorAll('.pin')].some(p => /^Note 121 by/.test(p.getAttribute('aria-label')) && getComputedStyle(p).visibility === 'visible' && document.elementFromPoint(p.getBoundingClientRect().left + 20, p.getBoundingClientRect().top + 20) === document.querySelector('pin-note-board')));
+  t.check(far, 'the pin far to the left is not drawn (or is cut off)');
+  await allOnSpot(t, 'scrolled all the way left', ODD, 1); await sameExtent(t, 'scrolled all the way left');
+});
+add('layers/css-hover-menu', 'a pin on an item in a menu that only CSS :hover opens shows when the menu opens and hides when it shuts', async t => {
+  /* held open by a class while the note is placed (placing takes the pointer, and with it :hover), then left to CSS alone */
+  await t.go(F + 'layers/'); const m = await t.box('hovmenu');
+  await t.page.evaluate(() => document.querySelector('[data-g="hovmenu"]').classList.add('open')); await t.wait(200);
+  const n = await t.place('drop-item'); await t.page.keyboard.press('Escape'); await t.page.keyboard.press('Escape'); await t.wait(200);
+  await t.page.evaluate(() => document.querySelector('[data-g="hovmenu"]').classList.remove('open'));
+  await t.page.mouse.move(5, 5); await t.wait(500);
+  { const p = await t.pin(n); t.check(!p.visible, 'the menu shut, and its item\'s pin is still drawn'); }
+  await t.page.mouse.move(m.x + 20, m.y + 10); await t.wait(250);
+  { const p = await t.pin(n); t.check(p.visible, 'the menu opened on hover, and its item\'s pin did not show within 250ms'); }
+});
+/* the page's scroll size with the tool, against the same page with the tool's element taken out of the layout */
+const ownExtent = (t, msg) => t.page.evaluate(() => { const d = document.documentElement, h = document.querySelector('pin-note-board'); const w = [d.scrollWidth, d.scrollHeight];
+  h.style.setProperty('display', 'none', 'important'); const wo = [d.scrollWidth, d.scrollHeight]; h.style.removeProperty('display'); return { w, wo }; })
+  .then(r => t.check(JSON.stringify(r.w) === JSON.stringify(r.wo), msg + ': with the tool the page scrolls to ' + JSON.stringify(r.w) + ', without it ' + JSON.stringify(r.wo)));
+add('layers/page-shrinks', 'a page that gets shorter with no resize (a section folded by a class) does not keep the old height', async t => {
+  /* html, body { height: 100% }: the body keeps its size when the page folds, so nothing that watches sizes sees it */
+  await t.go(F + 'layers/'); await t.page.evaluate(() => { for (const e of [document.documentElement, document.body]) e.style.height = '100%'; });
+  await t.into('tall-end'); await t.place('tall-end'); await t.wait(400); await ownExtent(t, 'at rest');
+  await t.page.evaluate(() => document.body.classList.add('folded')); await t.wait(800); await ownExtent(t, 'after the fold');
+  await t.page.evaluate(() => document.body.classList.remove('folded')); await t.wait(800); await ownExtent(t, 'after it opened again');
 });
 add('layers/no-sideways-scroll', 'a pin near the right edge of the page or of a box never makes either scroll sideways', async t => {
   await t.go(F + 'layers/'); const before = await sideways(t);

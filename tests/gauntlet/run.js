@@ -206,7 +206,9 @@ const harness = (page, base) => {
 (async () => {
   const servers = { fallback: await start({ port: 0, quiet: true, tool: toolDir }), nofallback: await start({ port: 0, fallback: false, quiet: true, tool: toolDir }) };
   const baseOf = k => 'http://127.0.0.1:' + servers[k].address().port;
-  const browser = await pw.chromium.launch({ channel: 'chrome', headless: !argv.includes('--headed'), args: ['--disable-gpu'] });
+  /* PW_BROWSER=webkit or firefox runs the cases in Playwright's own builds (npx playwright install webkit firefox) */
+  const kind = process.env.PW_BROWSER || 'chromium';
+  const browser = await pw[kind].launch(kind === 'chromium' ? { channel: 'chrome', headless: !argv.includes('--headed'), args: ['--disable-gpu'] } : { headless: !argv.includes('--headed') });
   const results = [];
   console.log('gauntlet: ' + chosen.length + ' cases x ' + repeat + ' run(s)' + (viewports.length > 1 ? ' x ' + viewports.length + ' sizes' : ''));
   for (const c of chosen) {

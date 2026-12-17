@@ -74,7 +74,9 @@ const seeded = fail => `(() => { const rows = [
 (async () => {
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   const url = 'http://127.0.0.1:' + server.address().port + '/sample/index.html';
-  const browser = await pw.chromium.launch({ channel: 'chrome', headless: true });
+  /* PW_BROWSER=webkit or firefox runs the same scenarios in Playwright's own builds (npx playwright install webkit firefox) */
+  const kind = process.env.PW_BROWSER || 'chromium';
+  const browser = await pw[kind].launch(kind === 'chromium' ? { channel: 'chrome', headless: true } : { headless: true });
   const done = [];
   const scene = async (name, opts, init, fn) => {
     const ctx = await browser.newContext(Object.assign({ viewport: { width: 1200, height: 760 } }, opts)); const page = await ctx.newPage();
@@ -716,7 +718,8 @@ const seeded = fail => `(() => { const rows = [
       let C = null;
       try {
         /* a store with a link to share: the tool offers to copy it, in the More menu and under the empty panel; other stores show neither */
-        await A.ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
+        /* WebKit and Firefox in Playwright cannot be given the clipboard: there the copy is checked by its words only */
+        let clip = true; try { await A.ctx.grantPermissions(['clipboard-read', 'clipboard-write']); } catch (_) { clip = false; }
         await A.page.locator('.dock button').first().click(); await A.page.waitForTimeout(400);
         assert.strictEqual((await A.q('.empty .share', 'getComputedStyle(el).display !== "none"'))[0] === true, keyed, 'the empty panel offers the link only when there is one');
         await A.page.locator('aside header button[aria-label="More options"]').click(); await A.page.waitForTimeout(200);
@@ -724,7 +727,7 @@ const seeded = fail => `(() => { const rows = [
         if (keyed) {
           await A.page.locator('.menu [data-share]').click(); await A.page.waitForTimeout(250);
           assert.strictEqual((await A.q('.menu [data-share]', 'el.textContent'))[0], 'Link copied', 'the item says the link was copied');
-          assert.strictEqual(await A.page.evaluate(() => navigator.clipboard.readText()), A.page.url(), 'what was copied is the address with the key');
+          if (clip) assert.strictEqual(await A.page.evaluate(() => navigator.clipboard.readText()), A.page.url(), 'what was copied is the address with the key');
           assert.strictEqual((await A.q('.menu:not([hidden])')).length, 1, 'the menu stays open so the words can be read');
         }
         await A.page.keyboard.press('Escape'); await A.page.keyboard.press('Escape'); await A.page.waitForTimeout(300);

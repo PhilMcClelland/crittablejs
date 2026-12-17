@@ -184,9 +184,9 @@
       "group": "scroll",
       "title": "Scroll boxes, a sticky header and a re-render",
       "path": "/tests/gauntlet/fixtures/layers/",
-      "why": "Where a pin sits: in a layer that scrolls with a positioned scroll box (so the box carries it), on the window for a box that is not positioned and for a sticky header, and back in its box after a framework throws the layer away. And a pin near an edge never makes the page or a box scroll.",
+      "why": "Where a pin sits: held to the page (the browser scrolls it, with no lag) when its element scrolls with the window, and on the window, placed each frame, inside a scroll box, on a sticky or fixed header, or on something that moves. And the tool never changes the page: no added scroll at any edge, at any zoom, in right-to-left, or when the page shrinks, and only its one element at the end of <body>. Odd pages (body as the scroller, zoom, right-to-left, far edges) are in odd.html?mode=…; 230 notes in many.html.",
       "steps": [
-        "Leave a note on 'Positioned row 4'. Scroll the box: the pin moves with the row, with no lag, and hides when the row leaves the box.",
+        "Leave a note on 'Positioned row 4'. Scroll the box: the pin stays on the row and hides when the row leaves the box.",
         "Leave a note on 'Plain row 3' and one on the sticky header button. Scroll the plain box and the page: both pins stay on their elements.",
         "Leave a note on 'Rebuilt row 3' and wait a few seconds: the box is rebuilt every 1.5s and the pin stays on its row.",
         "Leave a note at the far right of the full-width strip and of 'Positioned row 10': neither the page nor the box gains a sideways scroll."

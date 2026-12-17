@@ -11,6 +11,8 @@
 .row:last-child{border-bottom:0}
 .wide{padding:14px;background:#eef;text-align:right}
 .tall{height:900px}
+.hovmenu{position:relative;display:inline-block}.hovmenu .drop{display:none;position:absolute;top:100%;left:0;background:#fff;border:1px solid #ccc;margin:0;padding:8px 24px;width:320px;z-index:5}.hovmenu:hover .drop,.hovmenu.open .drop{display:block}
+.folded .fold{display:none}
 .carousel{position:relative;overflow:hidden;width:420px;border:1px solid #ccc}
 .slides{display:flex;width:1260px}.slide{width:420px;flex:none;padding:30px 16px;box-sizing:border-box}
 .rcard{position:relative;overflow:hidden;border-radius:16px;background:#f3f0ff;padding:12px 16px;margin:16px 0}
@@ -22,6 +24,8 @@
 <div class="wrap">
 <p class="wide" data-g="wide">A full-width strip: a note near its right edge must not make the page scroll sideways.</p>
 <div class="rcard" data-g="rcard"><p data-g="rcard-text">A positioned card with rounded corners and overflow hidden. It clips, it does not scroll: its pins belong to the page.</p><p class="last">Its last paragraph has no bottom margin.</p></div>
+<div class="hovmenu" data-g="hovmenu"><button>Menu (opens on hover, CSS only)</button><ul class="drop"><li data-g="drop-item">An item in a menu that only CSS opens</li><li>Another item</li></ul></div>
+<div class="fold" data-g="fold"><p>Folded paragraph 1.</p><p>Folded paragraph 2.</p><p>Folded paragraph 3.</p><p>Folded paragraph 4.</p><p>Folded paragraph 5.</p><p>Folded paragraph 6.</p><p>Folded paragraph 7.</p><p>Folded paragraph 8.</p><p>Folded paragraph 9.</p><p>Folded paragraph 10.</p><p>Folded paragraph 11.</p><p>Folded paragraph 12.</p><p>Folded paragraph 13.</p><p>Folded paragraph 14.</p><p>Folded paragraph 15.</p><p>Folded paragraph 16.</p><p>Folded paragraph 17.</p><p>Folded paragraph 18.</p><p>Folded paragraph 19.</p><p>Folded paragraph 20.</p><p>Folded paragraph 21.</p><p>Folded paragraph 22.</p><p>Folded paragraph 23.</p><p>Folded paragraph 24.</p><p>Folded paragraph 25.</p><p>Folded paragraph 26.</p><p>Folded paragraph 27.</p><p>Folded paragraph 28.</p><p>Folded paragraph 29.</p></div>
 <h2>A positioned scroll box</h2>
 <div class="box positioned" data-g="pbox">
   <div class="row">Positioned row 1</div><div class="row">Positioned row 2</div>
@@ -44,6 +48,7 @@
 </div></div>
 <div data-g="elsewhere"></div>
 <div class="tall"></div>
+<p data-g="tall-end">The end of the page.</p>
 </div>
 <script>
 /* the box handles clicks on its rows, as a list with click-to-select does: a click on a pin must not count */

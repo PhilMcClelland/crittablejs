@@ -2,6 +2,17 @@
 
 A page runs the version its script tag names (the `@v…` in a hosted address), or the version of the folder that was copied. `data-version` on the tool's element says which.
 
+## 0.9.0
+
+Fixes for pages that trap, print, zoom or guard their styles, and one yellow throughout. Notes, places and stores are as in 0.8.0.
+
+- **A strict Content-Security-Policy needs nothing for the tool's styles.** They are constructed stylesheets now, so `style-src` needs no `'unsafe-inline'` and no hash. If your policy lists the tool's old stylesheet hashes, you can take them out.
+- **Escape inside a page's modal dialog closes only the tool's note** (or preview, or adding), not the dialog as well. With nothing of the tool's open, Escape still goes to the page.
+- **A page with `transform`, `filter` or similar on `<html>` or `<body>`** no longer pushes the launcher and panel off the screen.
+- **Printing a page prints the page:** no pins, panel or launcher, and quoted words are not tinted.
+- **CSS zoom on `<html>` or on a wrapper** keeps every pin on its spot.
+- **One yellow:** buttons keep the mark's yellow when hovered or pressed, and show it with an ink ring. On a Mac the pin cursor can look a little different from the page's yellow; browsers hand cursor images to the system without colour matching, so no page can fix it.
+
 ## 0.8.0
 
 Pins on the page now scroll with it. Notes, places and stores are as in 0.7.2.

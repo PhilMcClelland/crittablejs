@@ -597,6 +597,23 @@ add('top-layer/escape-one-level', 'Escape on a note open inside a modal dialog s
   await t.page.keyboard.press('Escape'); await t.wait(400);
   t.check(!(await state()).dialog, 'with nothing of the tool open, Escape no longer shuts the page\'s dialog');
 });
+add('csp/strict', 'a page whose policy allows styles only from its own files (no hash for ours): the tool draws itself styled, with no violation of its own', async t => {
+  await t.go(F + 'csp/', { boot: 2500 }); await t.wait(600);
+  const styled = () => t.page.evaluate(() => { const r = document.querySelector('pin-note-board').shadowRoot, d = r.querySelector('.dock'), b = d && d.querySelector('button');
+    const db = b && b.getBoundingClientRect(); return { dockPos: d && getComputedStyle(d).position, btn: db && [Math.round(db.width), Math.round(db.height)], pins: [...r.querySelectorAll('.pin')].filter(p => getComputedStyle(p).visibility === 'visible').length }; });
+  const s0 = await styled();
+  t.check(s0.dockPos === 'fixed' && s0.btn && s0.btn[0] >= 24 && s0.btn[0] <= 80 && s0.btn[1] >= 24 && s0.btn[1] <= 80, 'the launcher is not styled: ' + JSON.stringify(s0));
+  t.check(s0.pins === 6, 'the page\'s 6 pins are not all drawn: ' + s0.pins);
+  await allOnSpot(t, 'at rest', 'gauntlet-csp.threads', 6);
+  /* placing mode: the cursor comes from the tool's one stylesheet on the page */
+  await t.page.keyboard.press('c'); await t.wait(500);
+  const cur = await t.page.evaluate(() => getComputedStyle(document.getElementById('p-3')).cursor);
+  t.check(/url\(/.test(cur), 'while placing, the page has no pin cursor: ' + cur);
+  await t.page.keyboard.press('Escape'); await t.page.keyboard.press('Escape'); await t.wait(400);
+  const n = await t.place('p-4'); await t.on(n, 'just placed');
+  const mine = await t.page.evaluate(() => window.__violations.filter(v => !/kit\.js/.test(v.source)));
+  t.check(!mine.length, 'the tool broke the page\'s policy: ' + JSON.stringify(mine).slice(0, 300));
+});
 add('top-layer/popover', 'a note inside a popover is visible above it', async t => {
   await t.go(F + 'top-layer/'); await t.click('open-popover'); const n = await t.place('popover'); await t.on(n, '', { onTop: true });
 });

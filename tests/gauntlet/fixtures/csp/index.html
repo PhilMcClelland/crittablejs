@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- A strict policy: styles only from this origin's own files, no hashes, no inline <style> and no style attributes.
+     Scripts may be inline here only so the fixture can seed its notes; the policy under test is style-src. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self'; img-src 'self' data:">
+<link rel="stylesheet" href="/tests/gauntlet/fixtures/fixture.css"><title>Strict content security policy</title>
+<script>
+/* every violation, with where it came from, for the case to read; collected before anything else loads */
+window.__violations = [];
+document.addEventListener('securitypolicyviolation', function (e) { window.__violations.push({ directive: e.violatedDirective, source: e.sourceFile || '', sample: e.sample || '' }); });
+(function () {
+  var route = location.pathname, now = Date.now(), list = [];
+  for (var i = 1; i <= 6; i++) list.push({ v: 1, id: 'csp-' + i, text: 'Note ' + i, authorId: 'a', authorName: 'Tester', created: now - 1e7 + i * 1000, updated: now - 1e7 + i * 1000, route: route, resolved: false, replies: [], anchor: { k: 'css', v: '#p-' + i, dx: 30, dy: 10 } });
+  localStorage.setItem('gauntlet-csp.threads', JSON.stringify(list));
+})();
+</script>
+<script src="/tests/gauntlet/kit.js" data-group="csp"></script></head>
+<body><main class="wrap">
+<h1>A page with a strict content security policy</h1>
+<p id="p-1" data-g="p-1">Its policy allows styles only from its own files: no inline style element and no style attribute, and no hash for the tool's.</p>
+<p id="p-2" data-g="p-2">The tool must still draw itself, styled, and add no violation of its own.</p>
+<p id="p-3" data-g="p-3">A third paragraph with a note.</p>
+<p id="p-4" data-g="p-4">A fourth paragraph with a note.</p>
+<p id="p-5" data-g="p-5">A fifth paragraph with a note.</p>
+<p id="p-6" data-g="p-6">A sixth paragraph with a note.</p>
+</main>
+<script src="/crittable/crittable.js"></script>
+</body></html>

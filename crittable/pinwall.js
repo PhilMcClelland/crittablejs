@@ -1002,12 +1002,23 @@ aside.fail .listing{display:none}
      unless that box is transformed: the host never is, and inside a dialog it goes back to being fixed over the window. */
   const HOST_FIXED = 'all:initial;position:fixed;inset:0;pointer-events:none;z-index:2147483000';
   const HOST_PAGE = 'all:initial;position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;z-index:2147483000';
+  /* STYLESHEETS: the tool's styles are constructed stylesheets (new CSSStyleSheet, adopted by a shadow root or the
+     document), never a <style> element. A page's Content Security Policy can block inline <style> unless it names the
+     sheet's hash, which changes with every release; a constructed sheet is made through the CSSOM, which a policy does
+     not cover, so the one script still needs nothing else. One sheet serves every shadow root of ours. Where a browser
+     has no constructed sheets, a <style> element does the same. */
+  const sheetOf = text => { try { const sh = new CSSStyleSheet(); sh.replaceSync(text); return sh; } catch (_) { return null; } };
+  const adopt = (root, sheet, text) => {
+    if (sheet && root && Array.isArray(root.adoptedStyleSheets)) { root.adoptedStyleSheets = root.adoptedStyleSheets.concat(sheet); return; }
+    const el = build('style', { text }); if (root === document) document.head.append(el); else root.append(el);
+  };
+  const skinSheet = sheetOf(SKIN);
   const makeHost = (parent, tag) => {
     const host = document.createElement(String(tag));
     host.style.cssText = HOST_FIXED;
     host.dataset.version = VERSION;   // so anyone can see which version a page is running
     const root = host.attachShadow({ mode: 'open' });
-    root.append(build('style', { text: SKIN }));
+    adopt(root, skinSheet, SKIN);
     paintTheme(host);
     parent.append(host);
     sheetRoom(host);
@@ -1055,7 +1066,7 @@ aside.fail .listing{display:none}
      page's size; a pin held to the page sits in it, one fixed to the window ignores it (see housePin). It makes no stacking
      context, so a pin stacks against the rest of the tool by its own z-index, as it always has */
   const plane = build('div', { class: 'plane' });
-  ROOT.insertBefore(plane, ROOT.children[1] || null);
+  ROOT.insertBefore(plane, [...ROOT.children].find(n => n.localName !== 'style') || null);   // first, under everything else of ours
   const hostMode = () => {
     const h = primary.host, want = h.parentNode === document.body ? HOST_PAGE : HOST_FIXED;
     if (h.style.position === (want === HOST_PAGE ? 'absolute' : 'fixed')) return;
@@ -2376,8 +2387,8 @@ aside.fail .listing{display:none}
 
   /* ---------- placing mode ---------- */
   /* the cursor is the pin itself, tip on the hotspot, so what you carry is what lands */
-  const cursorSheet = build('style', { text: 'html.pw-aim,html.pw-aim *{cursor:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2228%22 height=%2228%22 viewBox=%220 0 28 28%22%3E%3Cpath d=%22M3 25V14A11 11 0 0 1 25 14A11 11 0 0 1 14 25z%22 fill=%22' + encodeURIComponent(TOKENS.light.accent) + '%22 stroke=%22' + encodeURIComponent(SCALE['pin-ink']) + '%22 stroke-width=%222%22/%3E%3C/svg%3E") 3 25,crosshair!important}html.pw-calm *{cursor:revert!important}::highlight(pw-quote){background-color:' + TOKENS.light.halo + '}html.pw-aim ::selection{background-color:' + TOKENS.light.halo + ';color:inherit}' + OPTS.tagName + '::backdrop,' + OPTS.tagName + '-editor::backdrop{display:none!important}@media print{' + OPTS.tagName + ',' + OPTS.tagName + '-editor{display:none!important}::highlight(pw-quote){background-color:transparent}}' });
-  document.head.append(cursorSheet);
+  const pageText = 'html.pw-aim,html.pw-aim *{cursor:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2228%22 height=%2228%22 viewBox=%220 0 28 28%22%3E%3Cpath d=%22M3 25V14A11 11 0 0 1 25 14A11 11 0 0 1 14 25z%22 fill=%22' + encodeURIComponent(TOKENS.light.accent) + '%22 stroke=%22' + encodeURIComponent(SCALE['pin-ink']) + '%22 stroke-width=%222%22/%3E%3C/svg%3E") 3 25,crosshair!important}html.pw-calm *{cursor:revert!important}::highlight(pw-quote){background-color:' + TOKENS.light.halo + '}html.pw-aim ::selection{background-color:' + TOKENS.light.halo + ';color:inherit}' + OPTS.tagName + '::backdrop,' + OPTS.tagName + '-editor::backdrop{display:none!important}@media print{' + OPTS.tagName + ',' + OPTS.tagName + '-editor{display:none!important}::highlight(pw-quote){background-color:transparent}}';
+  adopt(document, sheetOf(pageText), pageText);
   const setAiming = on => {
     if (on && READ_ONLY) { warn('You are reading only.'); return; }
     W.placing = on;
@@ -3303,7 +3314,7 @@ aside.fail .listing{display:none}
         banner: bannerEl
       };
       try { OPTS.stateSheet({ parts, build, icon, badge, colourOf, lettersOf, TOKENS, SCALE, GLOSSARY_SKIN: SKIN, mount: (el, theme) => {
-        const root = el.attachShadow({ mode: 'open' }); root.append(build('style', { text: SKIN }));
+        const root = el.attachShadow({ mode: 'open' }); adopt(root, skinSheet, SKIN);
         if (theme) el.dataset.theme = theme; return root; } }); } catch (e) { if (window.console) console.warn(e); }
     }
   })();

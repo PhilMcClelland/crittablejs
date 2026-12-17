@@ -2507,10 +2507,11 @@ aside.fail .listing{display:none}
     if (inField(evt)) return;
     if (isBack(evt)) {
       if (W.moving != null) { halt(evt); const id = stopMove(), e = pinMap.get(id); announce('Note not moved'); if (e && e.btn.isConnected) quietFocus(e.btn); }
-      else if (W.draft) { dropDraft(); }
-      else if (bub && bub.mode === 'peek' && !bub.closing) dropPeek();
-      else if (W.openId) shutThread();
-      else if (W.placing) setAiming(false);
+      /* a level of ours is backed out of, and that is all the key does: not also the page's own dialog or menu */
+      else if (W.draft) { halt(evt); dropDraft(); }
+      else if (bub && bub.mode === 'peek' && !bub.closing) { halt(evt); dropPeek(); }
+      else if (W.openId) { halt(evt); shutThread(); }
+      else if (W.placing) { halt(evt); setAiming(false); }
       /* the panel is the last level, and only when the key is ours to take: focus is in the tool or on nothing. With focus on
          one of the host page's own controls the key belongs to the page (its dialog, its menu). */
       else if (W.sideOpen && (ROOT.activeElement || !document.activeElement || document.activeElement === document.body || document.activeElement === document.documentElement)) {

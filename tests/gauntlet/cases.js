@@ -577,6 +577,26 @@ add('top-layer/dialog-scroll', 'a note inside a showModal() dialog: the pin is v
   await t.on(n, 'just placed', { onTop: true });
   await t.page.evaluate(() => { document.querySelector('.dlg-body').scrollTop -= 60; }); await t.wait(300); await t.on(n, 'dialog scrolled', { onTop: true });
 });
+add('top-layer/escape-one-level', 'Escape on a note open inside a modal dialog shuts the note, and only the note: the dialog stays open', async t => {
+  await t.go(F + 'top-layer/'); await t.click('open-dialog'); await t.into('dialog-deep');
+  await t.page.keyboard.press('c'); await t.wait(700);
+  const b = await t.box('dialog-deep'); await t.page.mouse.click(b.x + b.width * 0.3, b.y + b.height / 2); await t.wait(500);
+  await t.page.keyboard.type('one level'); await t.page.keyboard.press('Enter'); await t.wait(800);
+  await t.page.mouse.move(2, 2); await t.wait(400);
+  const state = () => t.page.evaluate(() => { const r = document.querySelector('pin-note-board').shadowRoot;
+    return { dialog: !!document.querySelector('dialog:modal'), card: !!r.querySelector('.card'), aim: document.documentElement.classList.contains('pw-aim'), list: r.querySelector('.dock button').getAttribute('aria-expanded') === 'true' }; });
+  /* each Escape backs out of one level of the tool (a preview, the note, adding mode, the list) while the dialog stays open */
+  let s = await state(); t.check(s.dialog, 'the dialog shut while the note was written'); t.check(s.card || s.aim || s.list, 'nothing of the tool is open to back out of: ' + JSON.stringify(s));
+  for (let i = 0; i < 5 && (s.card || s.aim || s.list); i++) {
+    await t.page.keyboard.press('Escape'); await t.wait(400);
+    const was = s; s = await state();
+    t.check(s.dialog, 'Escape backed out of the tool (' + JSON.stringify(was) + ') and also shut the page\'s dialog');
+  }
+  t.check(!s.card && !s.aim && !s.list, 'Escape never backed out of the tool: ' + JSON.stringify(s));
+  /* with nothing of ours open the key is the page's */
+  await t.page.keyboard.press('Escape'); await t.wait(400);
+  t.check(!(await state()).dialog, 'with nothing of the tool open, Escape no longer shuts the page\'s dialog');
+});
 add('top-layer/popover', 'a note inside a popover is visible above it', async t => {
   await t.go(F + 'top-layer/'); await t.click('open-popover'); const n = await t.place('popover'); await t.on(n, '', { onTop: true });
 });

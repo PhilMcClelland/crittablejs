@@ -105,12 +105,16 @@ const harness = (page, base) => {
   };
   /* back to plain reading: the tool stays in adding mode after a note is made, and an open card or the list may be up */
   t.calm = async () => {
+    let settled = false;
     for (let i = 0; i < 8; i++) {
       const st = await page.evaluate(() => { const r = document.querySelector('pin-note-board').shadowRoot;
         return { aim: document.documentElement.classList.contains('pw-aim'), card: !!r.querySelector('.card'), list: r.querySelector('.dock button').getAttribute('aria-expanded') === 'true' }; }).catch(() => ({}));
       /* adding mode is left with the launcher ("Stop adding a note"), as a reader would: Escape there depends on focus */
       if (st.aim) { await page.locator('pin-note-board .dock button').first().click({ timeout: 3000 }).catch(() => {}); await t.wait(300); continue; }
       /* a card: Escape, and focus off the pin, whose focus would raise its preview again */
+      /* a card may only be fading out (a preview, after adding mode stops): Escape then has nothing of the tool's to back
+         out of and is the page's, which shuts the page's own dialog. Give it the time it takes to go first. */
+      if (st.card && !settled) { await t.wait(450); settled = true; continue; }
       if (st.card) { await page.keyboard.press('Escape'); await page.evaluate(() => { const r = document.querySelector('pin-note-board').shadowRoot; if (r.activeElement && r.activeElement.blur) r.activeElement.blur(); }); await t.wait(250); continue; }
       if (st.list) { await t.panel(false); continue; }
       return;

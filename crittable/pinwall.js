@@ -1064,6 +1064,26 @@ aside.fail .listing{display:none}
     sheetRoom(); sizeDirty = true;
   };
   hostMode();
+  /* TRAPPED: a transform, a filter, containment or their kin on <html> or <body> makes it hold fixed children to its own
+     box (the same in every engine), so the launcher, the panel and every pin fixed to the window would scroll away with
+     the page. Then the tool's elements are lifted into the top layer as manual popovers, which sits on the window
+     whatever is above it: fixed stays on the window and the page layer still scrolls with the page. Only then, so a
+     page that does none of this sees no popover of ours. A manual popover takes no focus and closes nothing. */
+  const TRAP_WC = /transform|translate|rotate|scale|perspective|filter/, TRAP_CONTAIN = /paint|layout|strict|content/;
+  const traps = e => { if (!e) return false; const cs = getComputedStyle(e), set = v => !!v && v !== 'none';
+    return set(cs.transform) || set(cs.translate) || set(cs.rotate) || set(cs.scale) || set(cs.perspective) || set(cs.filter) ||
+      set(cs.backdropFilter || cs.webkitBackdropFilter) || TRAP_WC.test(cs.willChange || '') || TRAP_CONTAIN.test(cs.contain || '') || cs.contentVisibility === 'auto'; };
+  const canLift = typeof HTMLElement === 'function' && typeof HTMLElement.prototype.showPopover === 'function';
+  let trapped = false;
+  const lift = (h, on) => {
+    if (!canLift || !h) return;
+    on = on && h.parentNode === document.body;
+    let up = false; try { up = h.matches(':popover-open'); } catch (_) { /* no popovers */ }
+    if (on === up) return;
+    if (on) { if (h.getAttribute('popover') !== 'manual') h.setAttribute('popover', 'manual'); try { h.showPopover(); } catch (_) { /* not connected */ } }
+    else { try { h.hidePopover(); } catch (_) { /* already shut */ } h.removeAttribute('popover'); }
+  };
+  const liftAll = () => { trapped = traps(document.documentElement) || traps(document.body); for (const h of [primary.host].concat(composer ? [composer.host] : [])) lift(h, trapped); };
   /* TOP LAYER: a modal <dialog> or a popover is drawn above everything in the page, the tool included, and a modal
      makes everything outside it inert. Raising the tool above it does not help: it would be seen but not clicked, and
      a click on it would light-dismiss a popover. So while one is open the tool's elements move inside it (moveBefore
@@ -1081,7 +1101,9 @@ aside.fail .listing{display:none}
     const where = topLayer() || document.body;
     const was = primary.host.parentNode;
     if (where !== document.body && primary.host.parentNode === document.body) pinsOut();
+    if (where !== document.body) { lift(primary.host, false); if (composer) lift(composer.host, false); }
     seatIn(primary.host, where); if (composer) seatIn(composer.host, where);
+    if (where === document.body) liftAll();
     if (primary.host.parentNode !== was) { hostMode(); if (rehomeWash) rehomeWash(); shake(); }
     /* a dialog with a transform holds fixed children to its own box: put the layer back over the window */
     for (const h of [primary.host].concat(composer ? [composer.host] : [])) {
@@ -1292,6 +1314,7 @@ aside.fail .listing{display:none}
     sizeDirty = false;
     const h = primary.host, pz = h.parentElement && h.parentElement.currentCSSZoom, z = pz && Math.abs(pz - 1) > 1e-3 ? String(1 / pz) : '';
     if (h.style.zoom !== z) h.style.zoom = z;
+    liftAll();
     if (h.parentNode !== document.body) return;
     const el = plane, d = document.documentElement, rtl = getComputedStyle(d).direction === 'rtl';
     /* measured with the plane out of the way, so its own old size never counts */
@@ -2279,7 +2302,7 @@ aside.fail .listing{display:none}
   const showEditor = () => {
     const d = W.draft;
     const shell = makeHost(topLayer() || modalHost() || document.body, OPTS.tagName + '-editor');
-    composer = shell;
+    composer = shell; lift(shell.host, trapped);
     const { card, field, save, err } = composerParts({ esc: () => { const back = d.back; dropDraft(); (back && back.isConnected ? back : pinTool).focus(); }, commit: () => commit() });
     d.field = field;
     let flash = 0;
@@ -2353,7 +2376,7 @@ aside.fail .listing{display:none}
 
   /* ---------- placing mode ---------- */
   /* the cursor is the pin itself, tip on the hotspot, so what you carry is what lands */
-  const cursorSheet = build('style', { text: 'html.pw-aim,html.pw-aim *{cursor:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2228%22 height=%2228%22 viewBox=%220 0 28 28%22%3E%3Cpath d=%22M3 25V14A11 11 0 0 1 25 14A11 11 0 0 1 14 25z%22 fill=%22' + encodeURIComponent(TOKENS.light.accent) + '%22 stroke=%22' + encodeURIComponent(SCALE['pin-ink']) + '%22 stroke-width=%222%22/%3E%3C/svg%3E") 3 25,crosshair!important}html.pw-calm *{cursor:revert!important}::highlight(pw-quote){background-color:' + TOKENS.light.halo + '}html.pw-aim ::selection{background-color:' + TOKENS.light.halo + ';color:inherit}' });
+  const cursorSheet = build('style', { text: 'html.pw-aim,html.pw-aim *{cursor:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2228%22 height=%2228%22 viewBox=%220 0 28 28%22%3E%3Cpath d=%22M3 25V14A11 11 0 0 1 25 14A11 11 0 0 1 14 25z%22 fill=%22' + encodeURIComponent(TOKENS.light.accent) + '%22 stroke=%22' + encodeURIComponent(SCALE['pin-ink']) + '%22 stroke-width=%222%22/%3E%3C/svg%3E") 3 25,crosshair!important}html.pw-calm *{cursor:revert!important}::highlight(pw-quote){background-color:' + TOKENS.light.halo + '}html.pw-aim ::selection{background-color:' + TOKENS.light.halo + ';color:inherit}' + OPTS.tagName + '::backdrop,' + OPTS.tagName + '-editor::backdrop{display:none!important}' });
   document.head.append(cursorSheet);
   const setAiming = on => {
     if (on && READ_ONLY) { warn('You are reading only.'); return; }

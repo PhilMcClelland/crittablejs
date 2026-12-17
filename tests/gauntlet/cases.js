@@ -440,6 +440,32 @@ for (const [mode, css] of [['htmlzoom', 'html { zoom: 1.25 }'], ['wrapzoom', 'a 
     await t.page.mouse.move(640, 400); await t.page.mouse.wheel(0, 1500); await t.wait(800);
     await allOnSpot(t, 'scrolled', ODD); await sameExtent(t, 'scrolled');
   });
+/* transform, filter, contain and their kin on <html> or <body> make it hold fixed children to its own box, so whatever the
+   tool fixes to the window would scroll away with the page */
+const onScreen = (t, msg, open = false) => t.page.evaluate(() => { const r = document.querySelector('pin-note-board').shadowRoot; const R = s => { const e = r.querySelector(s); return e && e.getBoundingClientRect(); };
+  const d = R('.dock'), a = R('aside'); return { dock: d && [Math.round(d.top), Math.round(d.bottom)], aside: a && [Math.round(a.top), Math.round(a.bottom)], vh: innerHeight }; })
+  .then(r => { t.check(r.dock && r.dock[0] >= 0 && r.dock[1] <= r.vh, msg + ': the launcher is off the screen ' + JSON.stringify(r)); if (open) t.check(r.aside && r.aside[0] >= -1 && r.aside[0] < r.vh, msg + ': the panel is off the screen ' + JSON.stringify(r)); });
+for (const [name, on, prop] of [['html-transform', 'html', 'transform:translateZ(0)'], ['html-contain', 'html', 'contain:paint'], ['html-will-change', 'html', 'will-change:transform'],
+  ['body-transform', 'body', 'transform:translateZ(0)'], ['body-filter', 'body', 'filter:blur(0)'], ['body-backdrop', 'body', 'backdrop-filter:blur(1px)'], ['body-contain', 'body', 'contain:paint'], ['body-will-change', 'body', 'will-change:transform']])
+  add('layers/trap-' + name, on + ' { ' + prop + ' }: the launcher, the panel and every pin stay where they belong when the page scrolls, and the page gains no scroll', async t => {
+    await t.go(F + 'layers/odd.html?mode=trap&trap=' + on + '&prop=' + encodeURIComponent(prop), { boot: 2500 }); await t.wait(800);
+    await onScreen(t, 'at rest'); await allOnSpot(t, 'at rest', ODD);
+    /* a page's own ::backdrop rule (written for its dialogs) must not dim the page or take its clicks through ours */
+    await t.page.addStyleTag({ content: '::backdrop{background:rgba(255,0,0,.4)}' }); await t.wait(100);
+    { const png = await t.page.screenshot({ clip: { x: 1000, y: 300, width: 1, height: 1 } });
+      const c = await t.page.evaluate(async b64 => { const i = new Image(); i.src = 'data:image/png;base64,' + b64; await i.decode(); const x = document.createElement('canvas').getContext('2d'); x.drawImage(i, 0, 0); return [...x.getImageData(0, 0, 1, 1).data]; }, png.toString('base64'));
+      t.check(!(c[0] > 200 && c[1] < 190 && c[2] < 190), 'the page is tinted by its own ::backdrop rule, drawn under the tool: rgb ' + c.slice(0, 3)); }
+    await t.page.mouse.move(640, 400); await t.page.mouse.wheel(0, 1500); await t.wait(800);
+    await onScreen(t, 'scrolled'); await allOnSpot(t, 'scrolled', ODD); await sameExtent(t, 'scrolled');
+    await t.page.locator('pin-note-board .dock button').first().click(); await t.wait(500);
+    await onScreen(t, 'scrolled, panel open', true);
+    if (name !== 'body-transform' && name !== 'html-contain') return;
+    /* a note written on such a page: the box it is written in sits on the window too, and the new pin on its element */
+    await t.panel(false); const n = await t.place('blk-14'); await t.on(n, 'just placed');
+    /* then scrolled, with its element kept on the screen (centred first, so the wheel cannot carry it out of view) */
+    await t.page.evaluate(() => document.querySelector('[data-g="blk-14"]').scrollIntoView({ block: 'center' })); await t.wait(300);
+    await t.page.mouse.wheel(0, 150); await t.wait(600); await t.on(n, 'scrolled after');
+  });
 add('layers/rtl-page', 'dir=rtl, a page that scrolls sideways to the left: every pin on its spot, scrolled both ways, and no added scroll', async t => {
   await t.go(F + 'layers/odd.html?mode=rtl', { boot: 2500 }); await t.wait(800);
   await allOnSpot(t, 'at rest', ODD); await sameExtent(t, 'at rest');

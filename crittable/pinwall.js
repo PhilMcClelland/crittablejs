@@ -835,8 +835,10 @@ textarea.warn-off{transition:border-color var(--cm-linger) var(--cm-ease),box-sh
 .composer .err{padding:0 var(--cm-s1)}
 .thread .card-err{margin:0;padding:var(--cm-s2) var(--cm-s3) 0}
 .send{width:32px;height:32px;flex:none;display:grid;place-items:center;border:1px solid var(--cm-accent-edge);border-radius:var(--cm-r-md);font-size:16px;
-  background:var(--cm-accent);color:var(--cm-on-accent);transition:background-color var(--cm-fast) var(--cm-ease),color var(--cm-fast) var(--cm-ease)}
-.send:hover:not(:disabled),.send.is-hover{background:var(--cm-accent-deep)}
+  background:var(--cm-accent);color:var(--cm-on-accent);transition:background-color var(--cm-fast) var(--cm-ease),color var(--cm-fast) var(--cm-ease),box-shadow var(--cm-fast) var(--cm-ease)}
+/* ONE YELLOW: an accent fill is the same yellow at rest, hovered and pressed, the yellow of the mark and the pins. A state
+   shows as an ink ring inside the edge: one pixel hovered, two pressed. A deeper or paler yellow read as a second accent. */
+.send:hover:not(:disabled),.send.is-hover{box-shadow:inset 0 0 0 1px var(--cm-pin-ink)}
 .send:disabled{background:var(--cm-send-off);color:var(--cm-send-off-ink);border-color:transparent;cursor:not-allowed}
 .saving textarea{opacity:.7}
 .saving .send,.saving .send:disabled{background:var(--cm-accent);color:transparent;position:relative;cursor:progress}
@@ -845,8 +847,8 @@ textarea.warn-off{transition:border-color var(--cm-linger) var(--cm-ease),box-sh
 .failed textarea{border-color:var(--cm-err)}
 .row{display:flex;justify-content:flex-end;align-items:center;gap:var(--cm-s2);margin-top:var(--cm-s2)}
 .btn{background:var(--cm-accent);border:1px solid var(--cm-accent-edge);border-radius:var(--cm-r-md);color:var(--cm-on-accent);padding:5px var(--cm-s3);font-weight:var(--cm-fw-strong);
-  transition:background-color var(--cm-fast) var(--cm-ease)}
-.btn:hover:not(:disabled){background:var(--cm-accent-deep)}
+  transition:background-color var(--cm-fast) var(--cm-ease),box-shadow var(--cm-fast) var(--cm-ease)}
+.btn:hover:not(:disabled),.btn.is-hover:not(:disabled){box-shadow:inset 0 0 0 1px var(--cm-pin-ink)}
 .btn:disabled{background:var(--cm-send-off);color:var(--cm-send-off-ink);border-color:transparent;cursor:not-allowed}
 .btn.danger{background:var(--cm-err);color:var(--cm-on-err);border-color:transparent}
 .quiet{background:transparent;border:0;border-radius:var(--cm-r-md);padding:5px var(--cm-s2);color:var(--cm-text-meta);
@@ -882,7 +884,7 @@ aside.scrolled .tools{border-bottom-color:var(--cm-border-hair)}
 .find input{align-self:stretch}
 /* the panel's one filled control: it starts a note, which is the only live thing here */
 .tools .add{display:inline-flex;align-items:center;gap:var(--cm-s1);flex:none;white-space:nowrap;padding:5px var(--cm-s2) 5px 6px}
-.tools .add[aria-pressed=true]{background:var(--cm-accent-deep)}
+.tools .add[aria-pressed=true],.tools .add[aria-pressed=true]:hover:not(:disabled){box-shadow:inset 0 0 0 2px var(--cm-pin-ink)}
 .find{position:relative;flex:1;display:flex;align-items:center}
 .find>.ic{position:absolute;left:var(--cm-s2);color:var(--cm-text-hint);pointer-events:none}
 .find input{padding-left:28px;padding-right:28px}
@@ -2387,7 +2389,12 @@ aside.fail .listing{display:none}
 
   /* ---------- placing mode ---------- */
   /* the cursor is the pin itself, tip on the hotspot, so what you carry is what lands */
-  const pageText = 'html.pw-aim,html.pw-aim *{cursor:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2228%22 height=%2228%22 viewBox=%220 0 28 28%22%3E%3Cpath d=%22M3 25V14A11 11 0 0 1 25 14A11 11 0 0 1 14 25z%22 fill=%22' + encodeURIComponent(TOKENS.light.accent) + '%22 stroke=%22' + encodeURIComponent(SCALE['pin-ink']) + '%22 stroke-width=%222%22/%3E%3C/svg%3E") 3 25,crosshair!important}html.pw-calm *{cursor:revert!important}::highlight(pw-quote){background-color:' + TOKENS.light.halo + '}html.pw-aim ::selection{background-color:' + TOKENS.light.halo + ';color:inherit}' + OPTS.tagName + '::backdrop,' + OPTS.tagName + '-editor::backdrop{display:none!important}@media print{' + OPTS.tagName + ',' + OPTS.tagName + '-editor{display:none!important}::highlight(pw-quote){background-color:transparent}}';
+  /* CURSOR_FILL: the yellow of the pin cursor, exactly the accent. macOS draws cursors without the colour matching the
+     page gets, so on a wide-gamut screen it can look a little more orange than the pins. Measured on such a screen, SVG
+     and PNG with or without an sRGB tag or ICC profile all look the same, since the browser decodes them to one bitmap
+     first, so no page-side method helps. Never tune the hex: a yellow tuned for one screen is wrong on a standard one. */
+  const CURSOR_FILL = TOKENS.light.accent;
+  const pageText = 'html.pw-aim,html.pw-aim *{cursor:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2228%22 height=%2228%22 viewBox=%220 0 28 28%22%3E%3Cpath d=%22M3 25V14A11 11 0 0 1 25 14A11 11 0 0 1 14 25z%22 fill=%22' + encodeURIComponent(CURSOR_FILL) + '%22 stroke=%22' + encodeURIComponent(SCALE['pin-ink']) + '%22 stroke-width=%222%22/%3E%3C/svg%3E") 3 25,crosshair!important}html.pw-calm *{cursor:revert!important}::highlight(pw-quote){background-color:' + TOKENS.light.halo + '}html.pw-aim ::selection{background-color:' + TOKENS.light.halo + ';color:inherit}' + OPTS.tagName + '::backdrop,' + OPTS.tagName + '-editor::backdrop{display:none!important}@media print{' + OPTS.tagName + ',' + OPTS.tagName + '-editor{display:none!important}::highlight(pw-quote){background-color:transparent}}';
   adopt(document, sheetOf(pageText), pageText);
   const setAiming = on => {
     if (on && READ_ONLY) { warn('You are reading only.'); return; }

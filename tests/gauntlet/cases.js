@@ -486,6 +486,32 @@ add('layers/print', 'printing the page prints the page: no pin, no panel, no lau
     t.check(await t.page.evaluate(() => getComputedStyle(document.documentElement).paddingRight) === open, 'after printing the panel does not take its room back');
   }
 });
+add('layers/one-yellow', 'one yellow: the mark, the pins and the add button at rest, hovered and pressed share one fill in light and dark, and hover and pressed still show', async t => {
+  for (const scheme of ['light', 'dark']) {
+    await t.page.emulateMedia({ colorScheme: scheme });
+    await t.go(F + 'layers/many.html', { boot: 2500 }); await t.wait(500);
+    await t.panel(true);
+    const look = () => t.page.evaluate(() => { const r = document.querySelector('pin-note-board').shadowRoot, cs = s => { const e = r.querySelector(s); return e && getComputedStyle(e); };
+      const add = cs('.tools .add'), pin = [...r.querySelectorAll('.pin')].find(p => getComputedStyle(p).visibility === 'visible');
+      return { brand: cs('.brand').backgroundColor, add: add.backgroundColor, addRing: add.boxShadow, pin: pin && getComputedStyle(pin).backgroundColor }; });
+    const rest = await look();
+    const ab = await t.page.locator('pin-note-board .tools .add').boundingBox();
+    await t.page.mouse.move(ab.x + ab.width / 2, ab.y + ab.height / 2); await t.wait(300);
+    const hover = await look();
+    await t.page.mouse.click(ab.x + ab.width / 2, ab.y + ab.height / 2); await t.wait(300);
+    const pressed = await t.page.evaluate(() => document.querySelector('pin-note-board').shadowRoot.querySelector('.tools .add').getAttribute('aria-pressed'));
+    const on = await look();
+    await t.page.mouse.move(5, 5); await t.wait(300);
+    const onRest = await look();
+    const fills = { brand: rest.brand, pin: rest.pin, addRest: rest.add, addHover: hover.add, addPressed: on.add, addPressedRest: onRest.add };
+    t.check(new Set(Object.values(fills)).size === 1, scheme + ': more than one yellow ' + JSON.stringify(fills));
+    t.check(pressed === 'true', scheme + ': the add button did not press');
+    t.check(hover.addRing !== rest.addRing, scheme + ': hovering the add button shows nothing');
+    t.check(onRest.addRing !== rest.addRing, scheme + ': the pressed add button looks the same as at rest');
+    await t.page.keyboard.press('Escape'); await t.wait(200);
+  }
+  await t.page.emulateMedia({ colorScheme: 'light' });
+});
 add('layers/rtl-page', 'dir=rtl, a page that scrolls sideways to the left: every pin on its spot, scrolled both ways, and no added scroll', async t => {
   await t.go(F + 'layers/odd.html?mode=rtl', { boot: 2500 }); await t.wait(800);
   await allOnSpot(t, 'at rest', ODD); await sameExtent(t, 'at rest');

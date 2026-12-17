@@ -1268,11 +1268,12 @@ aside.fail .listing{display:none}
     const root = el.attachShadow({ mode: 'open' });
     root.append(build('style', { text: SKIN + '.pin{position:absolute}' }));
     paintTheme(el);
-    /* a scroll box's layer is inside the page's own elements: a press, a click or a key on one of its pins goes no further
-       up than the layer, so the box and its rows never take it for their own. The tool's own listeners are on the way
-       down (capture), and see it first */
-    if (kind === 'box') for (const t of ['click', 'dblclick', 'auxclick', 'contextmenu', 'pointerdown', 'pointerup', 'pointermove', 'pointerover', 'pointerout',
-      'mousedown', 'mouseup', 'mousemove', 'mouseover', 'mouseout', 'touchstart', 'touchend', 'touchmove', 'keydown', 'keyup', 'keypress', 'focusin', 'focusout']) el.addEventListener(t, evt => evt.stopPropagation());
+    /* a scroll box's layer is inside the page's own elements: what starts or makes an action on one of its pins (a press, a
+       click, a key) goes no further up than the layer, so the box and its rows never take it for their own. Releases and
+       moves go on up, so a drag the page started that ends over a pin still ends. The tool's own listeners are on the
+       way down (capture), and see it first */
+    if (kind === 'box') for (const t of ['click', 'dblclick', 'auxclick', 'contextmenu', 'pointerdown', 'mousedown', 'touchstart', 'keydown', 'keyup', 'keypress'])
+      el.addEventListener(t, evt => evt.stopPropagation());
     const L = { el, root, kind, gone: [] };
     allLayers.add(L);
     return L;
@@ -1288,6 +1289,8 @@ aside.fail .listing{display:none}
     }
   };
   const scrollLayers = new WeakMap();   // scroll box → its layer
+  const retiredLayers = new WeakSet();   // layers we took out ourselves: not the page throwing them out
+  const scrolledBoxes = new WeakSet();   // boxes seen scrolling: a box with overflow hidden that has scrolled once stays a scroll box
   const layerIn = box => {
     let L = scrollLayers.get(box);
     if (!L) { L = makeLayer(0, 'box'); scrollLayers.set(box, L); L.box = box; if (sizeWatch) sizeWatch.observe(box); }
@@ -1303,8 +1306,13 @@ aside.fail .listing{display:none}
   };
   const sizeLayers = () => {
     sizeDirty = false;
-    const live = [...allLayers].filter(L => L.el.isConnected);
     for (const L of allLayers) if (!L.el.isConnected && L.kind === 'box' && !L.root.querySelector('.pin')) allLayers.delete(L);
+    /* a box none of whose elements has a pin any more (its notes deleted, or another page) loses its layer: nothing of ours
+       stays inside the page's elements longer than it is needed. One with a pin out on the window (an open note) keeps it */
+    for (const L of [...allLayers]) if (L.kind === 'box' && L.el.isConnected && !L.root.querySelector('.pin') && !holdsPin(L.box)) {
+      retiredLayers.add(L.el); L.el.remove(); scrollLayers.delete(L.box); allLayers.delete(L); if (sizeWatch) sizeWatch.unobserve(L.box);
+    }
+    const live = [...allLayers].filter(L => L.el.isConnected);
     for (const L of live) { L.el.style.setProperty('width', '0px', 'important'); L.el.style.setProperty('height', '0px', 'important'); }
     const sizes = live.map(L => {
       if (L.kind === 'box') return [L.box.scrollWidth || 0, L.box.scrollHeight || 0];
@@ -1322,7 +1330,7 @@ aside.fail .listing{display:none}
        scrolled (a carousel moved by script), and an auto box is one only once something overflows it */
     const can = v => v === 'auto' || v === 'scroll';
     if ((can(cs.overflowX) && n.scrollWidth > n.clientWidth) || (can(cs.overflowY) && n.scrollHeight > n.clientHeight)) return true;
-    return (cs.overflowX === 'hidden' || cs.overflowY === 'hidden') && !!(n.scrollLeft || n.scrollTop);
+    return (cs.overflowX === 'hidden' || cs.overflowY === 'hidden') && (!!(n.scrollLeft || n.scrollTop) || scrolledBoxes.has(n));
   };
   let tierGen = 0;
   const tierMemo = new WeakMap();
@@ -1441,7 +1449,7 @@ aside.fail .listing{display:none}
     for (const [id, entry2] of pinMap) if (!want.has(id)) {
       /* an open note keeps its pin (it is the note's avatar) until the note closes */
       if (bub && bub.id === id) bubShut(true);
-      entry2.btn.remove(); pinMap.delete(id);
+      entry2.btn.remove(); pinMap.delete(id); sizeDirty = true;   // its box may have no pins left: see sizeLayers
     }
     for (const [id, th] of want) {
       let entry2 = pinMap.get(id);
@@ -1474,8 +1482,13 @@ aside.fail .listing{display:none}
      - touch: attributes or text changed, a picture or a font arrived, something resized: pins are placed once now and
        once more a moment later, and only what was remembered about elements inside the change is forgotten;
      - motion (transitions and animations): the pins inside the element that moves are put on the window until it stops. */
-  let recheckWait = 0;
-  const recheckSoon = () => { clearTimeout(recheckWait); recheckWait = setTimeout(() => { layoutDirty = true; coverGen++; wake(); }, TIME.recheck); };
+  /* the second look comes at most TIME.recheck after the first change, even while changes keep coming */
+  let recheckWait = 0; const recheckRoots = new Set();
+  const recheckSoon = roots => {
+    if (roots) for (const r of roots) recheckRoots.add(r);
+    if (recheckWait) return;
+    recheckWait = setTimeout(() => { recheckWait = 0; const rs = [...recheckRoots]; recheckRoots.clear(); if (rs.length) forgetUnder(rs); layoutDirty = true; coverGen++; wake(); }, TIME.recheck);
+  };
   shake = () => { layoutDirty = true; tierGen++; coverGen++; seenMemo.clear(); hotUntil = clock() + TIME.stir; recheckSoon(); wake(); };
   /* forget what was known about the elements of pins inside these (a layer, whether shown), and place pins again */
   const forgetUnder = roots => {
@@ -1485,7 +1498,14 @@ aside.fail .listing{display:none}
       for (const r of roots) if (r && (r === elm || (typeof r.contains === 'function' && r.contains(elm)))) { tierMemo.delete(elm); seenMemo.delete(elm); e.placed = false; break; }
     }
   };
-  const touch = roots => { if (roots) forgetUnder(roots); layoutDirty = true; recheckSoon(); wake(); };
+  /* a style or class written on an element (often one high up, on every scroll) places pins again at once, but what is
+     remembered about their elements is forgotten only at the second look, so a page that writes one every frame does not
+     cost a full look at every pin every frame */
+  const holdsPin = n => { for (const elm of memoEl.values()) if (elm && (n === elm || n.contains(elm))) return true; return false; };
+  const touch = (roots, light) => {
+    if (roots && !light) forgetUnder(roots);
+    layoutDirty = true; recheckSoon(light ? roots : null); wake();
+  };
   /* elements running a transition or an animation, and how many: pins inside one are on the window until it stops */
   const moving = new Map();
   const inMotion = elm => { for (const n of moving.keys()) { if (!n.isConnected) { moving.delete(n); continue; } if (n === elm || n.contains(elm)) return true; } return false; };   // an element removed mid-motion may never say it stopped
@@ -1494,9 +1514,17 @@ aside.fail .listing{display:none}
   const stirred = new Map();
   const restyled = new WeakMap();   // one write is a change of state (a class for a scrolled header, say), a second soon after is motion
   const stir = n => {
-    const was = restyled.get(n), now = clock(); restyled.set(n, now); if (!stirred.has(n) && (was == null || now - was > TIME.stir)) return;
+    if (n === document.documentElement || n === document.body || scrollLayers.has(n)) return true;   // these carry their layer along with them
+    /* only a write that moved it counts (a custom property written on a wrapper on every scroll moves nothing): where it
+       sits in its offset parent, its size, and its transform */
+    /* answers whether the write can have moved anything else: its box changed, or there was nothing to compare with */
+    const cs = getComputedStyle(n), box = [n.offsetLeft, n.offsetTop, n.offsetWidth, n.offsetHeight].join(), sig = [box, cs.transform, cs.translate, cs.rotate, cs.scale].join();
+    const prev = restyled.get(n), now = clock(); restyled.set(n, { at: now, sig, box }); const boxMoved = !prev || prev.box !== box;
+    if (prev && prev.sig === sig) return boxMoved;
+    const was = prev && prev.at; if (!stirred.has(n) && (was == null || now - was > TIME.stir)) return boxMoved;
     const fresh = !stirred.has(n); stirred.set(n, clock() + TIME.stir);
     if (fresh) { motion(n, 1); const check = () => { const t = stirred.get(n); if (t == null) return; if (clock() < t) { setTimeout(check, t - clock() + 20); return; } stirred.delete(n); motion(n, -1); }; setTimeout(check, TIME.stir + 20); }
+    return boxMoved;
   };
   const motion = (n, d) => { const k = (moving.get(n) || 0) + d; if (k > 0) moving.set(n, k); else moving.delete(n); forgetUnder([n]); layoutDirty = true; wake(); };
   const glance = () => { lookDirty = true; wake(); };
@@ -1546,6 +1574,7 @@ aside.fail .listing{display:none}
       const elm = resolveEl(th);
       if (!elm) {
         seeking = true; put(entry2.btn, 'visibility', 'hidden');
+        if (entry2.layer && entry2.layer.kind === 'box' && !entry2.press) moves.push([entry2, null]);   // its box keeps nothing of ours for a pin that is not there
         W.tried[id] = now; W.tries[id] = tries + 1;
         if (tries + 1 >= 6) { W.lostAt[id] = now; W.rounds[id] = (W.rounds[id] || 0) + 1; }
         markState(id, tries + 1 >= 6 ? 'lost' : 'wait');
@@ -3031,11 +3060,12 @@ aside.fail .listing{display:none}
   addEventListener('resize', () => { sizeDirty = true; shake(); });
   /* a box's own scroll does not bubble: caught on the way down. The first scroll of a box with no layer says it scrolls
      after all (a carousel moved by script, overflow hidden): its pins' layers are worked out again */
-  const scrolledBoxes = new WeakSet();
   document.addEventListener('scroll', evt => { const n = evt.target; if (n instanceof Element && !scrolledBoxes.has(n)) { scrolledBoxes.add(n); if (!scrollLayers.has(n)) touch([n]); } glance(); }, { capture: true, passive: true });
   document.addEventListener('scrollend', () => { lastLook = 0; glance(); }, true);
-  for (const t of ['transitionrun', 'animationstart']) document.addEventListener(t, evt => { if (!ours(evt) && evt.target instanceof Element) motion(evt.target, 1); }, true);
-  for (const t of ['transitionend', 'transitioncancel', 'animationend', 'animationcancel']) document.addEventListener(t, evt => { if (!ours(evt) && evt.target instanceof Element) motion(evt.target, -1); }, true);
+  /* only a transition of where or how big counts: a colour fading on hover moves nothing */
+  const moves = evt => !evt.propertyName || /^(all|transform|translate|rotate|scale|top|left|right|bottom|inset.*|margin.*|padding.*|width|height|min-.*|max-.*|flex.*|grid.*|font-size|line-height|border.*-width|offset.*|zoom)$/.test(evt.propertyName);
+  for (const t of ['transitionrun', 'animationstart']) document.addEventListener(t, evt => { if (!ours(evt) && evt.target instanceof Element && moves(evt)) motion(evt.target, 1); }, true);
+  for (const t of ['transitionend', 'transitioncancel', 'animationend', 'animationcancel']) document.addEventListener(t, evt => { if (!ours(evt) && evt.target instanceof Element && moves(evt)) motion(evt.target, -1); }, true);
   document.addEventListener('load', evt => { if (evt.target instanceof Element && !ours(evt)) { sizeDirty = true; touch(); } }, true);   // a picture arriving
   if (document.fonts && typeof document.fonts.addEventListener === 'function') document.fonts.addEventListener('loadingdone', () => { sizeDirty = true; touch(); });
   if (sizeWatch) { sizeWatch.observe(document.documentElement); sizeWatch.observe(document.body); }
@@ -3057,15 +3087,17 @@ aside.fail .listing{display:none}
   const ourNode = n => n instanceof Element && ourTag(n);
   new MutationObserver(muts => {
     /* our own layers going in and out are not the page changing, unless the page threw one out */
-    let nodes = false, elements = false, thrown = false; const touched = [];
+    let nodes = false, elements = false, thrown = false; const touched = [], restyledNow = [];
     for (const m of muts) {
-      if (m.type === 'childList' && [...m.removedNodes].some(n => ourNode(n) && n.localName === LAYER_TAG)) thrown = true;
+      if (m.type === 'childList' && [...m.removedNodes].some(n => ourNode(n) && n.localName === LAYER_TAG && !retiredLayers.has(n))) thrown = true;
       if (ourNode(m.target) || (m.type === 'childList' && [...m.addedNodes, ...m.removedNodes].every(ourNode))) continue;
       if (m.type !== 'attributes') nodes = true;
       if (m.type === 'childList' && [...m.addedNodes, ...m.removedNodes].some(n => n.nodeType === 1)) elements = true;
-      else { touched.push(m.type === 'characterData' ? m.target.parentNode : m.target); if (m.type === 'attributes' && (m.attributeName === 'style' || m.attributeName === 'class') && m.target instanceof Element) stir(m.target); }   // words or attributes: a touch
+      /* a style or class write that moved nothing but itself (a spinner turning) matters only to pins inside it */
+      else if (m.type === 'attributes' && (m.attributeName === 'style' || m.attributeName === 'class') && m.target instanceof Element) { if (stir(m.target) || holdsPin(m.target)) restyledNow.push(m.target); }
+      else touched.push(m.type === 'characterData' ? m.target.parentNode : m.target);   // words, hidden, open: a touch
     }
-    if (elements || thrown) shake(); else if (touched.length) touch(touched);
+    if (elements || thrown) shake(); else { if (touched.length) touch(touched); if (restyledNow.length) touch(restyledNow, true); }
     if (!nodes) return;
     clearTimeout(rev);
     rev = setTimeout(() => {

@@ -11,6 +11,8 @@
 .row:last-child{border-bottom:0}
 .wide{padding:14px;background:#eef;text-align:right}
 .tall{height:900px}
+.carousel{position:relative;overflow:hidden;width:420px;border:1px solid #ccc}
+.slides{display:flex;width:1260px}.slide{width:420px;flex:none;padding:30px 16px;box-sizing:border-box}
 .rcard{position:relative;overflow:hidden;border-radius:16px;background:#f3f0ff;padding:12px 16px;margin:16px 0}
 .rcard > :last-child{margin-bottom:0}
 </style>
@@ -36,10 +38,16 @@
 </div>
 <h2>A positioned scroll box rebuilt every 1.5s (as a framework re-render does)</h2>
 <div class="box positioned" id="rebuilt" data-g="rbox"></div>
+<h2>A carousel: positioned, overflow hidden, moved by script</h2>
+<div class="carousel" data-g="hcar"><div class="slides">
+  <div class="slide" data-g="hslide0">Slide 0</div><div class="slide" data-g="hslide1">Slide 1: pin me</div><div class="slide" data-g="hslide2">Slide 2</div>
+</div></div>
+<div data-g="elsewhere"></div>
 <div class="tall"></div>
 </div>
 <script>
 /* the box handles clicks on its rows, as a list with click-to-select does: a click on a pin must not count */
+window.__ups = 0; addEventListener('mouseup', function () { window.__ups++; });
 window.__boxClicks = 0; document.querySelector('[data-g="pbox"]').addEventListener('click', function () { window.__boxClicks++; });
 /* like a framework that owns the box: it throws away every child, ours included, and draws the rows again */
 (function () {

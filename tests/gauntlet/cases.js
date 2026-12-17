@@ -314,6 +314,28 @@ add('layers/box-grows', 'rows added above a pin in a scroll box: the box\'s laye
   await t.page.evaluate(() => { const box = document.querySelector('[data-g="pbox"]'); for (let i = 0; i < 10; i++) { const d = document.createElement('div'); d.className = 'row'; d.textContent = 'Added row ' + (i + 1); box.prepend(d); } });
   await t.wait(400); await t.scrollEl('pbox', 'max'); await t.on(n, 'after ten rows were added above', { onTop: true });
 });
+add('layers/page-drag-ends', 'a drag the page started and let go over a pin in a scroll box still ends for the page', async t => {
+  await t.go(F + 'layers/'); const n = await t.place('prow'); await t.page.keyboard.press('Escape'); await t.wait(300);
+  const p = await t.pin(n); const row = await t.page.evaluate(() => { const r = document.querySelector('[data-g="prow-raised"]').getBoundingClientRect(); return [r.left + 20, r.top + r.height / 2]; });
+  await t.page.evaluate(() => { window.__ups = 0; });
+  await t.page.mouse.move(row[0], row[1]); await t.page.mouse.down(); await t.page.mouse.move(p.cx, p.cy, { steps: 6 }); await t.page.mouse.up(); await t.wait(200);
+  t.check(await t.page.evaluate(() => window.__ups) === 1, 'the page never heard the release over the pin');
+});
+add('layers/carousel-comes-back', 'a carousel with overflow hidden that went back to its first slide is still a scroll box: its pin rides along', async t => {
+  await t.go(F + 'layers/'); await t.into('hcar'); await t.scrollEl('hcar', null, 840); await t.scrollEl('hcar', null, 0);
+  const n = await t.place('hslide0', { fx: 0.85 }); await t.wait(300);
+  await t.page.evaluate(() => { const d = document.createElement('p'); d.textContent = 'something new elsewhere'; document.querySelector('[data-g="elsewhere"]').appendChild(d); }); await t.wait(500);
+  { const h = await pinHome(t, n); t.check(h && h.inBox === 'hcar', 'after a change elsewhere the pin left the carousel\'s layer: ' + JSON.stringify(h)); }
+  await t.scrollEl('hcar', null, 120); await t.wait(300); await t.on(n, 'slide 0 part way out', { onTop: true });
+  await t.scrollEl('hcar', null, 0); await t.wait(300); await t.on(n, 'back on slide 0', { onTop: true });
+});
+add('layers/layer-leaves-with-last-pin', 'when the element of the last note in a scroll box goes, the box\'s layer goes with it', async t => {
+  await t.go(F + 'layers/'); const n = await t.place('prow'); await t.wait(300);
+  const count = () => t.page.evaluate(() => document.querySelector('[data-g="pbox"]').querySelectorAll(':scope > pin-note-board-layer').length);
+  t.check(await count() === 1, 'no layer in the box with a pin in it');
+  await t.page.evaluate(() => document.querySelector('[data-g="prow"]').remove()); await t.wait(800);
+  t.check(await count() === 0, 'the box kept its layer after its last pin went');
+});
 add('layers/no-sideways-scroll', 'a pin near the right edge of the page or of a box never makes either scroll sideways', async t => {
   await t.go(F + 'layers/'); const before = await sideways(t);
   await t.place('wide', { fx: 0.995 }); await t.into('prow-edge'); await t.place('prow-edge', { fx: 0.995 }); await t.wait(500);

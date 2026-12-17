@@ -33,7 +33,7 @@ Values are not repeated here. They live in `TOKENS` and `SCALE` in `crittable/pi
 | `control-edge` | The edge of a field or an unfilled button. Ink in light, the same as `accent-edge`, so a field and the yellow button beside it are edged alike; soft in dark, where the yellow button has no edge. Rule: what you can act on has an ink edge, structure stays pale |
 | `accent` | Highlighter. **Only ever a fill behind ink**, never text or a thin line on a light surface |
 | `accent-ink` | Links, unread dot, checked controls |
-| `accent-deep` | Send / button hover |
+| `accent-deep` | Retired for controls: kept only for the design system's cover art. An accent control keeps `accent` at rest, hovered and pressed (one yellow, the mark's and the pins'); hover adds a 1px inset `pin-ink` ring, pressed a 2px one |
 | `accent-edge` | 1px edge under an accent fill |
 | `focus` | Focus ring, focused field border |
 | `card-edge` | Hairline round every floating card |
@@ -146,7 +146,7 @@ Icon buttons (`.icb`): transparent, `text-meta`; hover `hover` wash with `text`;
 | `COMPOSER.Idle` | `textarea` | `input` fill, 1px `control-edge`, `r-md`; placeholder `text-hint` | n/a |
 | `COMPOSER.Focused` | `textarea:focus` / `.is-focus` | `focus` border plus 3px `halo` | `fast` |
 | `COMPOSER.Ready` | `.send` enabled | `accent` fill, `accent-edge` border, `on-accent` paper-plane | cross-fade `fast` |
-| `COMPOSER.SendHover` | `.send:hover:not(:disabled)` | `accent-deep` | `fast` |
+| `COMPOSER.SendHover` | `.send:hover:not(:disabled)` | `accent` fill kept; 1px inset `pin-ink` ring | `fast` |
 | `COMPOSER.Empty-Rejected` | `textarea.warn`, then `.warn-off` | `warn` border plus halo, held 2 s, then fades | on instant, off `linger` |
 | `COMPOSER.TooLong` | `.toolong` (at 100% of the cap); counter from 90% | `warn` border, `.count` in `warn` | instant |
 | `COMPOSER.Saving` | `.composer.saving` | field read-only at .7 opacity, spinner on send, `aria-busy` | spin .7s linear |

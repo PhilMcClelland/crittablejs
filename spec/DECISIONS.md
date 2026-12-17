@@ -420,3 +420,10 @@ None yet.
 - **Decided**: 2026-12-11 → (c)
 - **Why**: the earlier decision rejected (b) because a multi-page site would change its address without loading. Having been on the route without a load is evidence, not a guess: the page itself moved there that way, and routers answer `popstate` because Back needs it. Watching whether the page changes within 400 ms catches a page that uses `pushState` only for, say, a filter (the gauntlet's `mpa/pushstate-filter`), and it then loads the address before the note would have opened.
 - **Carried out in**: `softRoutes` and the navigate step of `jumpTo` in `crittable/pinwall.js`; `docs/reference.md`, "Going to a note on another page".
+
+## Does the tool scale with a page that zooms its body?
+- **Asked**: 2026-12-17, from the page-layer gauntlet: a page with CSS `zoom` on `<body>` scaled the tool's own panel and pins with it, put pins off their spots (on main too), and, once pins were held to the page, added scroll
+- **Options**: (a) let the page's zoom reach the tool, as before; (b) cancel the page's zoom for the tool's own element, so its UI keeps its size and pins are placed in the page's real coordinates
+- **Decided**: 2026-12-17 → (b)
+- **Why**: the tool is a guest whose UI should look the same on every page, and the zoom a page sets for its own content is not a choice about the tool. Cancelling it on the tool's one element (`zoom` set to the inverse of the parent's `currentCSSZoom`) touches nothing of the page's. Browser zoom and pinch are not affected: they scale everything, the tool included, as before.
+- **Carried out in**: `sizeLayers` in `crittable/pinwall.js`; the gauntlet's `layers/zoomed-body` case.

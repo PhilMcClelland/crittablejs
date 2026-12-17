@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/tests/gauntlet/fixtures/fixture.css"><title>230 notes</title>
+<style>.wrap{max-width:900px;margin:0 auto;padding:20px}.blk{padding:14px 16px;margin:10px 0;background:#f6f6f6;border-radius:8px;min-height:40px}
+.box{height:240px;overflow:auto;border:1px solid #bbb;margin:16px 0}.box.positioned{position:relative}.box .blk{margin:8px}
+header{position:sticky;top:0;background:#fff;z-index:3;padding:10px 20px;border-bottom:1px solid #ddd}</style>
+<script>/* ?body=moved: a body positioned, with margins, so the page's origin is not the window's */
+if (/body=moved/.test(location.search)) document.write('<style>body{position:relative;margin:40px 30px 0 60px}</style>');</script>
+<script>
+/* 230 notes made before the tool loads: 200 on blocks down the page, 14 in a positioned scroll box, 14 in a plain one, and
+   2 on the sticky header. Each has its own time, so its number is its place in this list */
+(function () {
+  var route = location.pathname + location.search, now = Date.now(), list = [], k = 0;
+  var add = function (sel, dx, dy) { k++; list.push({ v: 1, id: 'many-' + k, text: 'Note ' + k, authorId: 'a' + (k % 5), authorName: 'Tester', created: now - 1e7 + k * 1000, updated: now - 1e7 + k * 1000, route: route, resolved: false, replies: [], anchor: { k: 'css', v: sel, dx: dx, dy: dy } }); };
+  for (var i = 0; i < 100; i++) { add('#blk-' + i, 60 + (i * 37) % 300, 14); add('#blk-' + i, 420 + (i * 53) % 300, 20); }
+  for (var j = 0; j < 2; j++) for (var r = 0; r < 14; r++) add('#box' + j + '-' + r, 120 + r * 30, 12);
+  add('#hd', 200, 12); add('#hd', 500, 12);
+  localStorage.setItem('gauntlet-layers-many.threads', JSON.stringify(list));
+})();
+</script>
+<script src="/tests/gauntlet/kit.js" data-group="layers-many"></script></head>
+<body><header id="hd">A sticky header with two notes on it</header><div class="wrap">
+<h1>Many notes</h1>
+<div id="blocks-a"></div>
+<div class="box positioned" id="pbox"></div>
+<div class="box" id="ubox"></div>
+<div id="blocks-b"></div>
+</div>
+<script>
+(function () {
+  var a = document.getElementById('blocks-a'), b = document.getElementById('blocks-b');
+  for (var i = 0; i < 100; i++) { var d = document.createElement('div'); d.className = 'blk'; d.id = 'blk-' + i; d.textContent = 'Block ' + (i + 1) + '. Some words for two notes to sit on.'; (i < 8 ? a : b).appendChild(d); }
+  for (var j = 0; j < 2; j++) { var box = document.getElementById(j ? 'ubox' : 'pbox'); for (var r = 0; r < 14; r++) { var e = document.createElement('div'); e.className = 'blk'; e.id = 'box' + j + '-' + r; e.textContent = (j ? 'Plain' : 'Positioned') + ' box, row ' + (r + 1); box.appendChild(e); } }
+})();
+</script>
+<script src="/crittable/crittable.js"></script>
+</body></html>

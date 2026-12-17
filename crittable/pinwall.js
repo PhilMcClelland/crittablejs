@@ -452,7 +452,14 @@
     side: shelf.read('side', 'right'), sideOpen: false, draft: null, openId: null, selected: null,
     status: bare(), tries: bare(), tried: bare(), lostAt: bare(), rounds: bare(), stale: bare(), moving: null, notice: '', theme: shelf.read('theme', OPTS.theme || 'auto'), loading: true
   };
-  const memoEl = new Map(), seenMemo = new Map(), pinMap = new Map(), inFlight = new Set();
+  /* memoEl: a note's element, once found. A pin in a layer is placed only when something changes, so a note given another
+     element (moved, re-found, changed by someone else) has its pin placed again */
+  let placeLost = () => {};
+  const memoEl = new (class extends Map {
+    set(k, v) { placeLost(k); return super.set(k, v); }
+    delete(k) { placeLost(k); return super.delete(k); }
+  })();
+  const seenMemo = new Map(), pinMap = new Map(), inFlight = new Set();
   /* every pin asks for its note on every frame, so notes are found by id in a map, made again when the list changes */
   let byList = null, bySize = -1, byId = new Map();
   const lookup = id => {
@@ -617,6 +624,9 @@ b,strong,h2,h3{font-weight:var(--cm-fw-strong)}
   border-radius:50% 50% 50% var(--cm-r-tip);border:1.5px solid var(--cm-pin-ink);background:var(--cm-accent);color:var(--cm-pin-ink);font-size:16px;
   box-shadow:0 0 0 1px var(--cm-pin-ring),var(--cm-pin-drop);
   transition:translate var(--cm-fast) var(--cm-ease),opacity var(--cm-fast) var(--cm-ease),background-color var(--cm-fast) var(--cm-ease),box-shadow var(--cm-fast) var(--cm-ease)}
+.plane{position:absolute;left:0;top:0;width:0;height:0;overflow:clip;pointer-events:none}
+.plane>.pin.inpage{position:absolute}
+.frame{position:fixed;inset:0;visibility:hidden;pointer-events:none}
 .pin .face{width:calc(var(--pin-d) - 9px);height:calc(var(--pin-d) - 9px);pointer-events:none;background:var(--av);color:var(--av-ink)}
 .pin:hover,.pin.is-hover,.pin.hot{translate:0 -2px}
 .pin.hot{box-shadow:0 0 0 3px var(--cm-accent),0 0 0 4.5px var(--cm-pin-ink)}
@@ -969,6 +979,9 @@ aside.fail .listing{display:none}
   const TIME = {
     fast: msOf('fast'), medium: msOf('medium'), linger: msOf('linger'), morph: Math.round(msOf('medium') * .8),
     settle: 50,        // slack after a tween before its class or element is removed
+    look: 0,           // while the page scrolls, how often pins that scroll by themselves are checked for being covered or off screen: every frame, so one going under a sticky header hides as soon as a pin on the window would
+    stir: 400,         // after the page's elements change, pins that scroll by themselves are placed again every frame for this long
+    recheck: 300,      // after a smaller change, they are placed once more this much later, for what settles late (an overlay, a font)
     hover: 40,         // pointer rests on a pin before its preview opens
     blurGrace: 80,     // focus may move from pin to preview without closing it
     leaveGrace: 180,   // pointer may travel from pin to preview
@@ -983,9 +996,15 @@ aside.fail .listing{display:none}
     calm: 400, retry: 250, arrive: 500,
     copied: 2000       // "Link copied" stays this long before the item reads as it did
   };
+  /* The tool's element is fixed over the window, except the main one while it is in the page's <body>: then it is the page
+     layer (see "layers" below), an empty box at the page's origin that scrolls with the page and carries the pins on it.
+     What the tool draws over the window is fixed inside it, and fixed things keep to the window whatever box holds them,
+     unless that box is transformed: the host never is, and inside a dialog it goes back to being fixed over the window. */
+  const HOST_FIXED = 'all:initial;position:fixed;inset:0;pointer-events:none;z-index:2147483000';
+  const HOST_PAGE = 'all:initial;position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;z-index:2147483000';
   const makeHost = (parent, tag) => {
     const host = document.createElement(String(tag));
-    host.style.cssText = 'all:initial;position:fixed;inset:0;pointer-events:none;z-index:2147483000';
+    host.style.cssText = HOST_FIXED;
     host.dataset.version = VERSION;   // so anyone can see which version a page is running
     const root = host.attachShadow({ mode: 'open' });
     root.append(build('style', { text: SKIN }));
@@ -1008,7 +1027,7 @@ aside.fail .listing{display:none}
       /* a composer's host goes for good when the note is sent or dropped; the main host can be out of the page for a
          moment while it moves between the page and a dialog, and must keep being told */
       if (!h.isConnected) { if (h !== host && h.localName.endsWith('-editor')) hostsSeen.delete(h); continue; }
-      const r = h.getBoundingClientRect();
+      const r = (h.__frame || h).getBoundingClientRect();   // the main host's own box is empty while it is the page layer
       const covered = Math.max(0, Math.round(r.bottom - shown)), seen = Math.round(Math.min(vv.height, shown - Math.max(r.top, vv.offsetTop)));
       h.style.setProperty('--cm-kb', covered + 'px'); h.style.setProperty('--cm-seen', Math.max(0, seen) + 'px');
     }
@@ -1025,8 +1044,26 @@ aside.fail .listing{display:none}
     setTimeout(() => drawn.forEach(n => n.classList.remove('theming')), TIME.medium + TIME.settle);
   };
   const token = name => getComputedStyle(primary.host).getPropertyValue('--cm-' + name).trim();
+  /* our elements in the page: the tool and the composer */
+  const ourTag = n => n.localName === OPTS.tagName || n.localName === OPTS.tagName + '-editor';
+  let rehomeWash = null, shake = () => {}, pinsOut = () => {}, sizeDirty = true;   // set once the wash and the layers exist
   const primary = makeHost(document.body, OPTS.tagName);
   const ROOT = primary.root;
+  /* the window's box, for what has to be measured against it (see sheetRoom) */
+  primary.host.__frame = build('div', { class: 'frame', 'aria-hidden': 'true' }); ROOT.append(primary.host.__frame);
+  /* every pin, and the wash: first after the styles in the tool's tree. The plane is a box at the page's origin, cut to the
+     page's size; a pin held to the page sits in it, one fixed to the window ignores it (see housePin). It makes no stacking
+     context, so a pin stacks against the rest of the tool by its own z-index, as it always has */
+  const plane = build('div', { class: 'plane' });
+  ROOT.insertBefore(plane, ROOT.children[1] || null);
+  const hostMode = () => {
+    const h = primary.host, want = h.parentNode === document.body ? HOST_PAGE : HOST_FIXED;
+    if (h.style.position === (want === HOST_PAGE ? 'absolute' : 'fixed')) return;
+    const keep = ['translate', 'zoom', '--cm-kb', '--cm-seen'].map(k => [k, h.style.getPropertyValue(k)]);
+    h.style.cssText = want; for (const [k, v] of keep) if (v) h.style.setProperty(k, v);
+    sheetRoom(); sizeDirty = true;
+  };
+  hostMode();
   /* TOP LAYER: a modal <dialog> or a popover is drawn above everything in the page, the tool included, and a modal
      makes everything outside it inert. Raising the tool above it does not help: it would be seen but not clicked, and
      a click on it would light-dismiss a popover. So while one is open the tool's elements move inside it (moveBefore
@@ -1042,7 +1079,10 @@ aside.fail .listing{display:none}
   const seatTop = () => {
     for (let i = tops.length - 1; i >= 0; i--) if (!tops[i].isConnected || !isTop(tops[i])) tops.splice(i, 1);
     const where = topLayer() || document.body;
+    const was = primary.host.parentNode;
+    if (where !== document.body && primary.host.parentNode === document.body) pinsOut();
     seatIn(primary.host, where); if (composer) seatIn(composer.host, where);
+    if (primary.host.parentNode !== was) { hostMode(); if (rehomeWash) rehomeWash(); shake(); }
     /* a dialog with a transform holds fixed children to its own box: put the layer back over the window */
     for (const h of [primary.host].concat(composer ? [composer.host] : [])) {
       h.style.translate = ''; if (where === document.body) continue;
@@ -1059,7 +1099,7 @@ aside.fail .listing{display:none}
   const tell = build('div', { class: 'sr', role: 'status', 'aria-live': 'polite' });
   const announce = msg => { tell.textContent = ''; setTimeout(() => { tell.textContent = msg; }, TIME.tell); };
   ROOT.append(tell);
-  const ours = evt => evt.composedPath().some(n => n instanceof Element && (n.localName === OPTS.tagName || n.localName === OPTS.tagName + '-editor'));
+  const ours = evt => evt.composedPath().some(n => n instanceof Element && ourTag(n));
 
   /* ---------- placement helpers ---------- */
   const freeSpan = () => ({ lo: GAP + (W.sideOpen && W.side === 'left' ? PANEL_W : 0), hi: innerWidth - GAP - (W.sideOpen && W.side === 'right' ? PANEL_W : 0) });
@@ -1159,8 +1199,9 @@ aside.fail .listing{display:none}
      element that takes no clicks (pointer-events: none), which the question passes through even where it is plainly in
      sight. The answer is kept for a quarter of a second, wherever the pin moves meanwhile: asking is the costly part,
      and an element scrolled along with its pin is rarely covered by the scroll. */
+  let coverGen = 0;   // bumped when the page changes: every answer kept from before is asked again
   const coverMemo = new WeakMap(), frameKeys = new WeakMap();   // keyed by the pin; frameKeys gives the pin's frame its own key
-  const isOursEl = n => n.localName === OPTS.tagName || n.localName === OPTS.tagName + '-editor';
+  const isOursEl = ourTag;
   const SOLID = new Set(['IMG', 'VIDEO', 'CANVAS', 'IFRAME', 'SVG', 'OBJECT', 'EMBED', 'INPUT', 'TEXTAREA', 'SELECT', 'PICTURE']);
   const seeThrough = n => {
     if (SOLID.has(n.tagName.toUpperCase())) return false;
@@ -1174,7 +1215,7 @@ aside.fail .listing{display:none}
     const x = Math.min(Math.max(cx, b.left + 1), b.right - 1), y = Math.min(Math.max(cy, b.top + 1), b.bottom - 1);
     if (!(x >= 0 && y >= 0 && x < innerWidth && y < innerHeight)) return false;
     const memo = coverMemo.get(key), now = clock();
-    if (memo && memo.elm === elm && now - memo.at < 250) return memo.no;
+    if (memo && memo.elm === elm && memo.gen === coverGen && now - memo.at < 250) return memo.no;
     let no = false;
     const fr = frameOf(elm);
     if (fr) {
@@ -1184,7 +1225,7 @@ aside.fail .listing{display:none}
       if (ix < 0 || iy < 0 || ix >= o.w || iy >= o.h) no = true;
       else { if (!frameKeys.has(key)) frameKeys.set(key, {}); const outer = isCovered(frameKeys.get(key), fr, x, y, rectOf(fr)); if (outer) no = true;
         else { const top = elm.ownerDocument.elementsFromPoint(ix, iy).find(n => !isOursEl(n)); no = !!top && !(top === elm || elm.contains(top) || holds(top, elm)); } }
-      coverMemo.set(key, { elm, at: now, no }); return no;
+      coverMemo.set(key, { elm, at: now, no, gen: coverGen }); return no;
     }
     if (getComputedStyle(elm).pointerEvents !== 'none') {
       const home = typeof elm.getRootNode === 'function' ? elm.getRootNode() : document;   // inside a shadow root, the document only sees its host
@@ -1197,7 +1238,7 @@ aside.fail .listing{display:none}
         break;
       }
     }
-    coverMemo.set(key, { elm, at: now, no });
+    coverMemo.set(key, { elm, at: now, no, gen: coverGen });
     return no;
   };
   const quoteOf = th => th.anchor && th.anchor.sel && th.anchor.sel.text ? String(th.anchor.sel.text).trim().split(/\s+/).join(' ') : '';
@@ -1224,13 +1265,92 @@ aside.fail .listing{display:none}
   };
   const markState = (id, v) => { if (W.status[id] !== v) { W.status[id] = v; scheduleList(); } };
 
+
+  /* ---------- layers: pins that scroll by themselves ---------- */
+  /* A pin drawn on the window has to be moved after every scroll, and the browser scrolls the page before our script hears of
+     it, so a pin placed that way always trails its element by a frame and swims. So a pin whose element scrolls with the page
+     sits in a layer that scrolls with the page too, and the browser carries it: it is placed again only when the page's layout
+     changes, never because it scrolled.
+     - The page layer: the tool's own element, while it is in the page's <body>, is an empty box at the page's origin (see
+       makeHost), and its first child holds these pins, drawn above the page and under every surface of the tool, as
+       before. So the page gets no element from this that it did not have before.
+     - Everything else stays on the window and is placed every frame, as before: an element that is fixed or sticky, under a
+       transform or a running animation, in a frame, inside a box that scrolls on its own, or anything while a modal dialog
+       is up. A scroll box gets no layer of ours inside it: anything put among the page's own elements changes which of the
+       page's rules match them (:last-child, :empty, a count of children), and the page's styles are not ours to change. So does a pin while it is in use: open, previewed, focused, pressed or carried, because the note's card
+       and the drag work in window coordinates.
+     The layer is cut to the page's size (overflow clip), so a pin near the far edge never makes the page scroll. */
+  const pageLayer = { el: plane, root: plane };
+  const sizeWatch = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { sizeDirty = true; touch(); }) : null;
+  const scrolledBoxes = new WeakSet();   // boxes seen scrolling: a box with overflow hidden that has scrolled once is a scroll box
+  /* The plane covers the page, so a pin anywhere on it is drawn, and is cut to the page's far edges, so a pin there never
+     makes the page scroll further. It starts a pin's size before the page's top and left edges (a pin there points into
+     the page from above or the left, and nothing can scroll there), and on a right-to-left page it starts where that page
+     ends on the left. A page zoomed with CSS zoom would draw the tool zoomed too, and every pin in the wrong place: the
+     tool's element undoes it. */
+  const sizeLayers = () => {
+    sizeDirty = false;
+    const h = primary.host, pz = h.parentElement && h.parentElement.currentCSSZoom, z = pz && Math.abs(pz - 1) > 1e-3 ? String(1 / pz) : '';
+    if (h.style.zoom !== z) h.style.zoom = z;
+    if (h.parentNode !== document.body) return;
+    const el = plane, d = document.documentElement, rtl = getComputedStyle(d).direction === 'rtl';
+    /* measured with the plane out of the way, so its own old size never counts */
+    for (const k of ['left', 'top', 'width', 'height']) el.style.setProperty(k, '0px', 'important');
+    const sw = d.scrollWidth || 0, cw = d.clientWidth || 0, sh = d.scrollHeight || 0;
+    /* the side the page cannot scroll to (left, or right on a right-to-left page) and the top take a pin's size more */
+    const back = rtl ? Math.max(0, sw - cw) : PIN_SZ;
+    el.style.setProperty('left', -back + 'px', 'important'); el.style.setProperty('top', -PIN_SZ + 'px', 'important');
+    const o = el.getBoundingClientRect();
+    const w = Math.max(0, Math.floor((rtl ? cw + PIN_SZ : sw) - (window.scrollX || 0) - o.left)), hh = Math.max(0, Math.floor(sh - (window.scrollY || 0) - o.top));
+    pageLayer.w = w; pageLayer.h = hh;
+    el.style.setProperty('width', w + 'px', 'important'); el.style.setProperty('height', hh + 'px', 'important');
+  };
+  /* which layer an element's pin sits in; null for the window. Kept for a second, or until the page changes */
+  const upOf = n => n.parentElement || (n.parentNode && n.parentNode.host) || null;   // through shadow roots
+  const scrollsOwn = (n, cs) => {
+    if (n === document.documentElement) return false;
+    if (n === document.body) { const h = getComputedStyle(document.documentElement); if (h.overflowX === 'visible' && h.overflowY === 'visible') return false; }   // the body's overflow is the window's then
+    /* a box that scrolls, not one that only clips: overflow hidden for rounded corners is not a scroll box until it is
+       scrolled (a carousel moved by script), and an auto box is one only once something overflows it */
+    const can = v => v === 'auto' || v === 'scroll';
+    if ((can(cs.overflowX) && n.scrollWidth > n.clientWidth) || (can(cs.overflowY) && n.scrollHeight > n.clientHeight)) return true;
+    return (cs.overflowX === 'hidden' || cs.overflowY === 'hidden') && (!!(n.scrollLeft || n.scrollTop) || scrolledBoxes.has(n));
+  };
+  let tierGen = 0;
+  const tierMemo = new WeakMap();
+  const layerFor = elm => {
+    if (primary.host.parentNode !== document.body || frameOf(elm)) return null;
+    const memo = tierMemo.get(elm), now = clock();
+    let v;
+    if (memo && memo.gen === tierGen && now - memo.at < 1000) v = memo.v;
+    else {
+      v = 'page';
+      for (let n = elm; n && n !== document.documentElement; n = upOf(n)) {
+        const cs = getComputedStyle(n);
+        if (cs.position === 'fixed' || cs.position === 'sticky' || boxes(cs)) { v = null; break; }
+        if (n !== elm && scrollsOwn(n, cs)) { v = null; break; }
+      }
+      if (v && (inMotion(elm) || busyEl(elm))) v = null;
+      tierMemo.set(elm, { at: now, v, gen: tierGen });
+    }
+    if (v === 'page') return pageLayer;
+    return null;
+  };
+  /* a pin goes between the window and the page layer without moving in the tree: every pin lives in the plane, fixed to
+     the window by default, and held to the page (absolute, in page coordinates) with .inpage. Moving a focused or pressed
+     element loses its focus or its click, and moving one inside a single shadow root with moveBefore crashes the page
+     in Chrome 158 */
+  const housePin = (btn, root) => { btn.classList.toggle('inpage', root === plane); };
+
   /* ---------- the wash on a target ---------- */
   /* One box of our own, laid over the target and moved with it. It takes the target's corners, stops at whatever clips the target,
      and thins as the target grows, down to nothing at WASH_MOST of the view: a note there is pinned to a spot, washing the page says nothing,
      and a large patch of colour coming and going under a moving pointer flickers. */
   const WASH_PAD = 3, WASH_MOST = .3;
   const wash = build('div', { class: 'wash', 'aria-hidden': 'true' });
-  ROOT.append(wash);
+  /* the wash is under the pins: in the page layer while the tool is on the page, with the tool in a dialog otherwise */
+  rehomeWash = () => { if (wash.parentNode !== plane) plane.insertBefore(wash, plane.children[0] || null); };   // under the pins, fixed to the window either way
+  rehomeWash();
   let litNow = null, hopWait = 0;
   const clipsOf = elm => {
     const out = [];
@@ -1306,7 +1426,7 @@ aside.fail .listing{display:none}
     for (const [id, entry2] of pinMap) if (!want.has(id)) {
       /* an open note keeps its pin (it is the note's avatar) until the note closes */
       if (bub && bub.id === id) bubShut(true);
-      entry2.btn.remove(); pinMap.delete(id);
+      entry2.btn.remove(); pinMap.delete(id); sizeDirty = true;   // its box may have no pins left: see sizeLayers
     }
     for (const [id, th] of want) {
       let entry2 = pinMap.get(id);
@@ -1315,7 +1435,7 @@ aside.fail .listing{display:none}
         bead.style.transform = 'translate(-9999px,-9999px)';
         entry2 = { btn: bead };
         armPin(bead, id);
-        ROOT.append(bead);
+        plane.append(bead);
         pinMap.set(id, entry2);
       }
       dressPin(entry2, th);
@@ -1328,26 +1448,120 @@ aside.fail .listing{display:none}
   const wake = () => { if (!loopId) loopId = requestAnimationFrame(frameStep); };
   /* seat every pin right now, without waiting for the next frame */
   const seatNow = () => { if (loopId && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(loopId); frameStep(); };
+  /* The page changed in a way that can move things (a node, a class, a style, a size, a font, a picture): pins in layers are
+     placed again, every frame for a moment, and what was remembered about the page is asked again. A scroll only asks
+     each pin in a layer whether it is still in sight; the browser has already moved it. */
+  let layoutDirty = true, hotUntil = 0, lookDirty = false, lastLook = 0, pagePins = 0;
+  /* Three sizes of change, so a page that changes all the time (a clock, a meter, a script moving something) does not cost
+     a full look at every pin's surroundings every frame:
+     - shake: elements came or went, the window resized, a dialog took the tool: every pin's layer is worked out again,
+       and pins are placed every frame for a moment;
+     - touch: attributes or text changed, a picture or a font arrived, something resized: pins are placed once now and
+       once more a moment later, and only what was remembered about elements inside the change is forgotten;
+     - motion (transitions and animations): the pins inside the element that moves are put on the window until it stops. */
+  /* the second look comes at most TIME.recheck after the first change, even while changes keep coming */
+  let recheckWait = 0; const recheckRoots = new Set();
+  const recheckSoon = roots => {
+    if (roots) for (const r of roots) recheckRoots.add(r);
+    if (recheckWait) return;
+    recheckWait = setTimeout(() => { recheckWait = 0; const rs = [...recheckRoots]; recheckRoots.clear(); if (rs.length) forgetUnder(rs); layoutDirty = true; sizeDirty = true; coverGen++; wake(); }, TIME.recheck);
+  };
+  shake = () => { layoutDirty = true; sizeDirty = true; tierGen++; coverGen++; seenMemo.clear(); hotUntil = clock() + TIME.stir; recheckSoon(); wake(); };
+  /* forget what was known about the elements of pins inside these (a layer, whether shown), and place pins again */
+  const forgetUnder = roots => {
+    if (roots.length > 40) { tierGen++; seenMemo.clear(); }
+    else for (const [id, e] of pinMap) {
+      const elm = memoEl.get(id); if (!elm) continue;
+      for (const r of roots) if (r && (r === elm || (typeof r.contains === 'function' && r.contains(elm)))) { tierMemo.delete(elm); seenMemo.delete(elm); e.placed = false; break; }
+    }
+  };
+  /* a style or class written on an element (often one high up, on every scroll) places pins again at once, but what is
+     remembered about their elements is forgotten only at the second look, so a page that writes one every frame does not
+     cost a full look at every pin every frame */
+  const holdsPin = n => { for (const elm of memoEl.values()) if (elm && (n === elm || n.contains(elm))) return true; return false; };
+  const touch = (roots, light) => {
+    if (roots && !light) forgetUnder(roots);
+    layoutDirty = true; recheckSoon(light ? roots : null); wake();
+  };
+  /* elements running a transition or an animation, and how many: pins inside one are on the window until it stops */
+  const moving = new Map();
+  const inMotion = elm => { for (const n of moving.keys()) { if (!n.isConnected) { moving.delete(n); continue; } if (n === elm || n.contains(elm)) return true; } return false; };   // an element removed mid-motion may never say it stopped
+  /* an element whose style or class a script keeps writing (moving it by hand, frame by frame) counts as moving until it
+     has been still for a moment */
+  const stirred = new Map();
+  const restyled = new WeakMap();   // one write is a change of state (a class for a scrolled header, say), a second soon after is motion
+  const stir = n => {
+    if (n === document.documentElement || n === document.body) return true;   // these carry the page layer along with them
+    /* only a write that moved it counts (a custom property written on a wrapper on every scroll moves nothing): where it
+       sits in its offset parent, its size, and its transform */
+    /* answers whether the write can have moved anything else: its box changed, or there was nothing to compare with */
+    const cs = getComputedStyle(n), box = [n.offsetLeft, n.offsetTop, n.offsetWidth, n.offsetHeight].join(), sig = [box, cs.transform, cs.translate, cs.rotate, cs.scale].join();
+    const prev = restyled.get(n), now = clock(); restyled.set(n, { at: now, sig, box }); const boxMoved = !prev || prev.box !== box;
+    if (prev && prev.sig === sig) return boxMoved;
+    const was = prev && prev.at; if (!stirred.has(n) && (was == null || now - was > TIME.stir)) return boxMoved;
+    const fresh = !stirred.has(n); stirred.set(n, clock() + TIME.stir);
+    if (fresh) { motion(n, 1); const check = () => { const t = stirred.get(n); if (t == null) return; if (clock() < t) { setTimeout(check, t - clock() + 20); return; } stirred.delete(n); motion(n, -1); }; setTimeout(check, TIME.stir + 20); }
+    return boxMoved;
+  };
+  const motion = (n, d) => { const k = (moving.get(n) || 0) + d; if (k > 0) moving.set(n, k); else moving.delete(n); forgetUnder([n]); layoutDirty = true; wake(); };
+  const glance = () => { lookDirty = true; wake(); };
+  /* The page can show or hide an element with CSS alone, with no attribute written: a menu on :hover, a panel on
+     :focus-within or :checked, a section on :target. The loop sleeps while nothing is moving, so the pointer, focus, a
+     click, a change and the address's #fragment wake it: what is shown is asked again, at most every POKE_MS, and once
+     more a moment later for whatever transition that set off */
+  const POKE_MS = 100; let pokedAt = 0, pokeWait = 0;
+  const poke = () => {
+    const now = clock(); if (pokeWait) return;
+    const go = () => { pokeWait = 0; pokedAt = clock(); seenMemo.clear(); coverGen++; layoutDirty = true; recheckSoon(); wake(); };
+    if (now - pokedAt >= POKE_MS) go(); else pokeWait = setTimeout(go, POKE_MS - (now - pokedAt));
+  };
+  placeLost = id => { const e = pinMap.get(id); if (e) { e.placed = false; wake(); } };
+  /* a pin in use works in window coordinates: the card rides it, the drag writes it, the preview grows out of it */
+  const needsWindow = (id, e) => id === W.openId || (bub && bub.id === id) || carrying === id || !!e.held || !!e.fresh || !!e.focus ||
+    e.btn.classList.contains('glide') || e.btn.classList.contains('rider') || e.btn.classList.contains('lifted');
+  /* bring a pin out of its layer onto the window, on the spot where it is now */
+  const toWindow = id => {
+    const e = pinMap.get(id); if (!e || !e.layer) return;
+    const o = e.layer.el.getBoundingClientRect(), elm = memoEl.get(id);
+    e.btn.style.transform = 'translate(' + Math.round(e.lx + o.left) + 'px,' + Math.round(e.ly + o.top) + 'px)';
+    e.btn.style.zIndex = Math.max(5, (elm && elm.isConnected ? zNear(elm) : 0) + 1);
+    housePin(e.btn, ROOT); e.layer = null; wake();
+  }
+  pinsOut = () => { for (const id of [...pinMap.keys()]) toWindow(id); };;
   const frameStep = () => {
     loopId = 0;
     const now = clock();
+    /* pins in a layer are placed when the page changed (and every frame for a moment after), and looked at now and then
+       while it scrolls, to say whether each is on screen or covered. Pins on the window are placed every frame. */
+    const full = layoutDirty || now < hotUntil; layoutDirty = false;
+    const look = full || (lookDirty && now - lastLook >= TIME.look); if (look) { lookDirty = false; lastLook = now; }
+    /* every pin is read first and written after: a style written between two reads makes the next read redo the page's style */
+    const writes = [], put = (btn, k, v) => writes.push([btn, k, v]), moves = [], origin = new Map();
+    const rectOnce = n => { let o = origin.get(n); if (!o) { o = n.getBoundingClientRect(); origin.set(n, o); } return o; }, originOf = L => rectOnce(L.el);
+    let live = 0, seeking = false;
     /* Looking for a pin's element means searching the page. Notes are written by strangers, and a few hundred that match
        nothing must not take the page from its reader: one frame spends at most SEEK_MS looking, and the rest wait for the next. */
     const began = performance.now(); let spent = false;
     for (const [id, entry2] of pinMap) { try {   // one note that cannot be placed costs its own pin, never the others'
       const th = lookup(id);
       if (!th || entry2.held) continue;
+      if (entry2.layer && entry2.placed && !look && !needsWindow(id, entry2)) continue;   // the browser carries it
+      if (entry2.layer && entry2.placed && !full && !needsWindow(id, entry2)) {
+        /* a look while scrolling: a pin more than a screen away cannot be in sight, and is not asked anything */
+        const o = originOf(entry2.layer), vx = entry2.lx + o.left, vy = entry2.ly + o.top;
+        if (vx < -innerWidth || vx > 2 * innerWidth || vy < -innerHeight || vy > 2 * innerHeight) { if (W.status[id] === 'shown') markState(id, 'off'); continue; }
+      }
       /* a pin with nowhere to sit is looked for six times, 400ms apart, and then left alone until the page changes:
          looking means searching the page, and that must not happen on every frame */
       const tries = W.tries[id] || 0;
-      if (tries && (tries >= 6 || now - (W.tried[id] || 0) <= 400)) { entry2.btn.style.visibility = 'hidden'; markState(id, tries >= 6 ? 'lost' : 'wait'); continue; }
+      if (tries && (tries >= 6 || now - (W.tried[id] || 0) <= 400)) { if (tries < 6) seeking = true; put(entry2.btn, 'visibility', 'hidden'); markState(id, tries >= 6 ? 'lost' : 'wait'); continue; }
       const known = memoEl.get(id);
       if (!(known && known.isConnected)) {
-        if (spent || performance.now() - began > SEEK_MS) { spent = true; if (entry2.btn.style.visibility !== 'visible') markState(id, 'wait'); continue; }
+        if (spent || performance.now() - began > SEEK_MS) { spent = true; seeking = true; if (entry2.btn.style.visibility !== 'visible') markState(id, 'wait'); continue; }
       }
       const elm = resolveEl(th);
       if (!elm) {
-        entry2.btn.style.visibility = 'hidden';
+        seeking = true; put(entry2.btn, 'visibility', 'hidden');
         W.tried[id] = now; W.tries[id] = tries + 1;
         if (tries + 1 >= 6) { W.lostAt[id] = now; W.rounds[id] = (W.rounds[id] || 0) + 1; }
         markState(id, tries + 1 >= 6 ? 'lost' : 'wait');
@@ -1358,7 +1572,7 @@ aside.fail .listing{display:none}
          transparent): the reader asked for this note, so it pops up on its spot and the card opens from it. Only an
          element with no box at all (display: none) leaves it to open as a dialog. */
       const open = W.openId === id;
-      if (!(open ? hasPlace(elm) : isShown(elm))) { entry2.btn.style.visibility = 'hidden'; markState(id, 'hidden'); continue; }
+      if (!(open ? hasPlace(elm) : isShown(elm))) { entry2.placed = true; put(entry2.btn, 'visibility', 'hidden'); markState(id, 'hidden'); continue; }
       const b = rectOf(elm);
       const [kx, ky] = stretch(th.anchor, elm, b);
       let x = b.left + th.anchor.dx * kx - PIN_SZ / 2, y = b.top + th.anchor.dy * ky - PIN_SZ / 2;
@@ -1368,7 +1582,7 @@ aside.fail .listing{display:none}
       if (rr && !entry2.fresh) { x = rr.left + (sel.ox || 0) - PIN_SZ / 2; y = rr.top + (sel.oy || 0) - PIN_SZ / 2; }   // notes from before ox/oy sit at the start of the words
       if (entry2.fresh) {
         /* just dragged: hold the dropped spot while the target animates, then re-base the offset */
-        if (busyEl(elm) && now - entry2.fresh.at < 2000) { entry2.btn.style.visibility = 'visible'; continue; }
+        if (busyEl(elm) && now - entry2.fresh.at < 2000) { live++; put(entry2.btn, 'visibility', 'visible'); continue; }
         const f = entry2.fresh; entry2.fresh = null;
         const was = enc(th.anchor);
         th.anchor.dx = Math.round(f.px - b.left); th.anchor.dy = Math.round(f.py - b.top); sizeUp(th.anchor, elm, b);
@@ -1377,18 +1591,43 @@ aside.fail .listing{display:none}
         /* the drop already saved the place; it is saved again only if the target moved under the pin while it settled */
         if (enc(th.anchor) !== was) { hold(id); depot.update(id, { anchor: th.anchor }).catch(() => {}).then(() => release(id)); }
       }
-      if (!open && isCovered(entry2, elm, x + PIN_SZ / 2, y + PIN_SZ / 2, b)) { entry2.btn.style.visibility = 'hidden'; markState(id, 'hidden'); continue; }
-      entry2.btn.style.transform = 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px)';
-      entry2.btn.style.zIndex = Math.max(5, zNear(elm) + 1);
-      entry2.btn.style.visibility = 'visible';
-      if (bub && bub.id === id) bubMove();
-      else if (W.openId === id && threadBox && threadBox.classList.contains('adrift')) drawThread();
+      /* where it sits: a layer (in that layer's own coordinates) or the window */
+      const L = needsWindow(id, entry2) ? null : (entry2.layer && !full ? entry2.layer : layerFor(elm));
+      if (L !== (entry2.layer || null) && !entry2.press) moves.push([entry2, L]);
+      const Lnow = entry2.press ? entry2.layer || null : L;   // a pressed pin stays where it is (see armPin)
+      /* covered, so not drawn (see isCovered) */
+      const cx = x + PIN_SZ / 2, cy = y + PIN_SZ / 2;
+      const covered = !open && isCovered(entry2, elm, cx, cy, b);
+      if (Lnow) {
+        const o = originOf(Lnow), lx = Math.round(x - o.left), ly = Math.round(y - o.top);
+        entry2.lx = lx; entry2.ly = ly;
+        if (Lnow.w != null && (lx + PIN_SZ / 2 > Lnow.w || ly + PIN_SZ / 2 > Lnow.h)) sizeDirty = true;   // its spot is past the layer's edge: the page grew
+        if (sizeWatch && entry2.watched !== elm) { if (entry2.watched) sizeWatch.unobserve(entry2.watched); sizeWatch.observe(elm); entry2.watched = elm; }
+        put(entry2.btn, 'transform', 'translate(' + lx + 'px,' + ly + 'px)');
+        put(entry2.btn, 'zIndex', Math.max(5, zNear(elm) + 1));
+      } else if (!covered) {
+        live++;
+        put(entry2.btn, 'transform', 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px)');
+        put(entry2.btn, 'zIndex', Math.max(5, zNear(elm) + 1));
+      }
+      entry2.placed = true;
+      if (covered) { put(entry2.btn, 'visibility', 'hidden'); markState(id, 'hidden'); continue; }
+      put(entry2.btn, 'visibility', 'visible');
+      if (bub && bub.id === id) writes.push(bubMove);
+      else if (W.openId === id && threadBox && threadBox.classList.contains('adrift')) writes.push(drawThread);
       W.tries[id] = 0;
       const onscreen = b.bottom > 0 && b.top < innerHeight && b.right > 0 && b.left < innerWidth;
       markState(id, onscreen ? 'shown' : 'off');
-    } catch (_) { entry2.btn.style.visibility = 'hidden'; } }
+    } catch (_) { put(entry2.btn, 'visibility', 'hidden'); } }
+    for (const [entry2, L] of moves) { housePin(entry2.btn, L ? L.root : ROOT); entry2.layer = L; }
+    pagePins = 0; for (const e of pinMap.values()) if (e.layer) pagePins++;
+    for (const w of writes) {
+      if (typeof w === 'function') { try { w(); } catch (_) { /* the card's trouble, never the other pins' */ } }
+      else { const [btn, k, v] = w; if (btn.style[k] !== String(v)) btn.style[k] = v; }
+    }
+    if (sizeDirty) sizeLayers();
     paintQuotes(); seatWash();
-    if (pinMap.size || W.draft || litNow) wake();
+    if (live || seeking || W.draft || litNow || layoutDirty || lookDirty || clock() < hotUntil) wake();
   };
   let quoteSig = '';
   const paintQuotes = () => {
@@ -1413,6 +1652,7 @@ aside.fail .listing{display:none}
   const MORPH = TIME.morph;
   /* where a pin rests on the page, ignoring the hover lift and any ride */
   const restBox = pin => {
+    if (pin.__id != null) toWindow(pin.__id);   // the card and its tween work in window coordinates
     const m = /translate\((-?[\d.]+)px,\s*(-?[\d.]+)px\)/.exec(pin.style.transform || ''), D = pin.offsetWidth;
     if (!m) return null;
     const x = +m[1] + PIN_SZ / 2, y = +m[2] + PIN_SZ / 2;
@@ -1927,6 +2167,13 @@ aside.fail .listing{display:none}
   };
   const armPin = (bead, id) => {
     let down = null;
+    bead.__id = id;
+    const mine = () => pinMap.get(id);
+    /* in use, a pin is on the window (see layers): while it has focus from the keyboard, and while it is carried. Never moved
+       between roots while pressed: the browser then sends no click */
+    bead.addEventListener('focus', () => { const e = mine(); let byKey = false; try { byKey = bead.matches(':focus-visible'); } catch (_) { /* older browsers */ }
+      if (e && byKey && !e.press) { e.focus = true; toWindow(id); } });
+    bead.addEventListener('blur', () => { const e = mine(); if (e) { e.focus = false; wake(); } });
     bead.addEventListener('pointerenter', () => { onPin = true; if (carrying) return; point(id, true); clearTimeout(peekWait); peekWait = setTimeout(() => raisePeek(id), TIME.hover); });
     bead.addEventListener('pointerleave', () => { onPin = false; point(id, false); clearTimeout(peekWait); lingerCheck(); });
     bead.addEventListener('focus', () => { if (!mute) requestAnimationFrame(() => {
@@ -1937,7 +2184,7 @@ aside.fail .listing{display:none}
       if (byKey && b && (b.bottom < 0 || b.top > innerHeight || b.right < 0 || b.left > innerWidth)) elm.scrollIntoView({ block: 'center', behavior: 'auto' });
       raisePeek(id);
     }); });
-    bead.addEventListener('blur', () => { setTimeout(() => { if (peekFor === id && !onPeek) dropPeek(); }, TIME.blurGrace); });
+    bead.addEventListener('blur', () => { setTimeout(() => { if (peekFor === id && !onPeek && bead.getRootNode().activeElement !== bead) dropPeek(); }, TIME.blurGrace); });   // focus that comes straight back to the pin is not leaving it
     bead.addEventListener('click', evt => {
       if (bead.__drop) { bead.__drop = false; halt(evt); return; }
       if (W.moving != null) { halt(evt); return; }   // a place is being chosen: a pin is not a place
@@ -1947,6 +2194,7 @@ aside.fail .listing{display:none}
       const th = lookup(id);
       if (evt.button !== 0 || !th || !sameRoute(th.route, W.route)) return;
       down = { x: evt.clientX, y: evt.clientY, moved: false };
+      { const e = mine(); if (e) e.press = true; }
       bead.setPointerCapture(evt.pointerId);
     };
     bead.addEventListener('pointerdown', grab);
@@ -1957,6 +2205,7 @@ aside.fail .listing{display:none}
       if (!down) return;
       const travelled = Math.hypot(evt.clientY - down.y, evt.clientX - down.x);
       if (!down.moved && travelled < PIN_SLOP) return;
+      if (!down.moved) { toWindow(id); try { bead.setPointerCapture(evt.pointerId); } catch (_) { /* the move kept it */ } }
       if (!down.moved) { down.moved = true; carrying = id; if (W.openId === id) shutThread(false); dropPeek(); if (bub && bub.id === id) bubShut(true); pinMap.get(id).held = true; bead.style.pointerEvents = 'none'; bead.classList.add('lifted'); }
       bead.style.transform = 'translate(' + Math.round(evt.clientX - PIN_SZ / 2) + 'px,' + Math.round(evt.clientY - PIN_SZ / 2) + 'px)';
       const under = document.elementFromPoint(evt.clientX, evt.clientY);
@@ -1965,6 +2214,7 @@ aside.fail .listing{display:none}
     const finish = async evt => {
       if (!down) return;
       const span = down; down = null;
+      { const e = mine(); if (e) { e.press = false; wake(); } }
       if (bead.hasPointerCapture(evt.pointerId)) bead.releasePointerCapture(evt.pointerId);
       if (!span.moved) return;
       bead.__drop = true;
@@ -2792,7 +3042,36 @@ aside.fail .listing{display:none}
      is also watched: the Navigation API's own event where there is one, and a look every quarter second. */
   if (window.navigation && typeof window.navigation.addEventListener === 'function') window.navigation.addEventListener('currententrychange', () => queueMicrotask(routeChanged));
   { let seen = location.href; setInterval(() => { if (location.href !== seen) { seen = location.href; routeChanged(); } }, 250); }
-  addEventListener('resize', () => wake());
+  /* what can move the page's layout without a node or a class changing (see shake) */
+  addEventListener('resize', () => { sizeDirty = true; shake(); });
+  /* a box's own scroll does not bubble: caught on the way down. The first scroll of a box says it scrolls after all (a
+     carousel moved by script, overflow hidden): its pins leave the page layer for the window */
+  document.addEventListener('scroll', evt => { const n = evt.target; if (n instanceof Element && !scrolledBoxes.has(n)) { scrolledBoxes.add(n); touch([n]); } glance(); }, { capture: true, passive: true });
+  document.addEventListener('scrollend', () => { lastLook = 0; glance(); }, true);
+  /* only a transition of where or how big counts: a colour fading on hover moves nothing */
+  const MOVES = /^(all|transform|translate|rotate|scale|top|left|right|bottom|inset.*|margin.*|padding.*|width|height|min-.*|max-.*|flex.*|grid.*|font-size|line-height|border.*-width|offset.*|zoom)$/;
+  /* an animation counts only if its keyframes move or resize something: a colour pulse on a wrapper, forever, must not keep
+     every pin under it on the window. What was decided at its start is kept, so its end undoes exactly that */
+  const animMoves = new WeakMap();
+  const animOf = evt => { try { return evt.target.getAnimations().find(a => a.animationName === evt.animationName); } catch (_) { return null; } };
+  const moves = evt => {
+    if (evt.propertyName != null && evt.propertyName !== '') return MOVES.test(evt.propertyName);
+    if (!evt.animationName) return true;
+    const seen = animMoves.get(evt.target) || new Map(); animMoves.set(evt.target, seen);
+    if (evt.type === 'animationstart' || !seen.has(evt.animationName)) {
+      const a = animOf(evt); let v = true;
+      try { if (a && a.effect) v = a.effect.getKeyframes().some(f => Object.keys(f).some(k => MOVES.test(k.replace(/[A-Z]/g, c => '-' + c.toLowerCase())))); } catch (_) { /* keep it counted */ }
+      seen.set(evt.animationName, v);
+    }
+    const v = seen.get(evt.animationName); if (evt.type !== 'animationstart') seen.delete(evt.animationName); return v;
+  };
+  for (const t of ['transitionrun', 'animationstart']) document.addEventListener(t, evt => { if (!ours(evt) && evt.target instanceof Element && moves(evt)) motion(evt.target, 1); }, true);
+  for (const t of ['transitionend', 'transitioncancel', 'animationend', 'animationcancel']) document.addEventListener(t, evt => { if (!ours(evt) && evt.target instanceof Element && moves(evt)) motion(evt.target, -1); }, true);
+  for (const t of ['pointerover', 'focusin', 'focusout', 'change', 'click']) document.addEventListener(t, poke, { capture: true, passive: true });
+  addEventListener('hashchange', poke);
+  document.addEventListener('load', evt => { if (evt.target instanceof Element && !ours(evt)) { sizeDirty = true; touch(); } }, true);   // a picture arriving
+  if (document.fonts && typeof document.fonts.addEventListener === 'function') document.fonts.addEventListener('loadingdone', () => { sizeDirty = true; touch(); });
+  if (sizeWatch) { sizeWatch.observe(document.documentElement); sizeWatch.observe(document.body); }
   /* The page changed, so a lost pin may have somewhere to sit now. It is looked for again, but each time one is looked
      for and not found it waits twice as long before the next look (1s, 2s … 30s): on a page that changes every second,
      a clock say, every lost pin would otherwise be searched for all over again every second. A pin still being looked
@@ -2808,15 +3087,26 @@ aside.fail .listing{display:none}
     wake();
   };
   let rev = 0;
+  const ourNode = n => n instanceof Element && ourTag(n);
   new MutationObserver(muts => {
-    if (muts.every(m => ours({ composedPath: () => [m.target] }))) return;
+    let nodes = false, elements = false; const touched = [], restyledNow = [];
+    for (const m of muts) {
+      if (ourNode(m.target) || (m.type === 'childList' && [...m.addedNodes, ...m.removedNodes].every(ourNode))) continue;
+      if (m.type !== 'attributes') nodes = true;
+      if (m.type === 'childList' && [...m.addedNodes, ...m.removedNodes].some(n => n.nodeType === 1)) elements = true;
+      /* a style or class write that moved nothing but itself (a spinner turning) matters only to pins inside it */
+      else if (m.type === 'attributes' && (m.attributeName === 'style' || m.attributeName === 'class') && m.target instanceof Element) { if (!pinMap.size) continue; if (!pagePins && !stirred.size) restyledNow.push(m.target); else if (stir(m.target) || holdsPin(m.target)) restyledNow.push(m.target); }   // with no pin held to the page (and nothing kept on the window by its motion), every pin is placed each frame anyway
+      else touched.push(m.type === 'characterData' ? m.target.parentNode : m.target);   // words, hidden, open: a touch
+    }
+    if (elements) shake(); else { if (touched.length) touch(touched); if (restyledNow.length) touch(restyledNow, true); }
+    if (!nodes) return;
     clearTimeout(rev);
     rev = setTimeout(() => {
       for (const id in W.tries) if (W.tries[id] >= 6) W.stale[id] = true;
       seenMemo.clear(); for (const [id, c] of spanCache) if (!c.rg) spanCache.delete(id);
       relook();
     }, TIME.retry);
-  }).observe(document.body, { subtree: true, childList: true, characterData: true });
+  }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class', 'style', 'hidden', 'open'] });
 
   /* ---------- boot ---------- */
   let booted = false;

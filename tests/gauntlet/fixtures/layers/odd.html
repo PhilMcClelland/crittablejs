@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/tests/gauntlet/fixtures/fixture.css"><title>Odd pages</title>
+<style>.blk{padding:14px 16px;margin:10px 0;background:#f6f6f6;border-radius:8px;width:520px}.wrap{padding:20px}</style>
+<script>
+/* One page, several shapes, picked by ?mode=:
+   edge        notes at the far right and the very bottom of a page that scrolls both ways, and notes whose element is gone
+   bodyscroll  html, body { height: 100% } and body { overflow: auto }: the body's overflow goes to the window, which scrolls
+   bodybox     html { overflow: hidden } and body { height: 100%; overflow: auto }: the body is a scroll box of its own
+   zoom        body { zoom: 1.5 }
+   rtl         dir=rtl, a page that scrolls sideways (to the left), with a note on an element far to the left
+   Notes are made before the tool loads; each has its own time, so its number is its place in this list. */
+var MODE = (/mode=(\w+)/.exec(location.search) || [])[1] || 'edge';
+document.write('<style>' + ({
+  edge: '.wide{width:2600px;height:10px}.far{position:absolute;left:2400px;width:200px;padding:10px;background:#eef}#far-top{top:400px}#bottom{height:60px;background:#efe}',
+  bodyscroll: 'html,body{height:100%}body{overflow:auto}',
+  bodybox: 'html{overflow:hidden;height:100%}body{height:100%;overflow:auto;margin:0}',
+  zoom: 'body{zoom:1.5}',
+  rtl: '.wide{width:2400px;height:10px}#far-left{position:absolute;right:2100px;top:300px;width:200px;padding:10px;background:#eef}'
+})[MODE] + '</style>');
+if (MODE === 'rtl') document.documentElement.dir = 'rtl';
+(function () {
+  var route = location.pathname + location.search, now = Date.now(), list = [], k = 0;
+  var add = function (sel, dx, dy) { k++; list.push({ v: 1, id: 'odd-' + k, text: 'Note ' + k, authorId: 'a', authorName: 'Tester', created: now - 1e7 + k * 1000, updated: now - 1e7 + k * 1000, route: route, resolved: false, replies: [], anchor: { k: 'css', v: sel, dx: dx, dy: dy } }); };
+  for (var i = 0; i < 60; i++) { add('#blk-' + i, 40, 14); add('#blk-' + i, 400, 20); }
+  if (MODE === 'rtl') add('#far-left', 6, 10);
+  if (MODE === 'edge') { add('#far-top', 198, 10); add('#far-bottom', 198, 30); add('#bottom', 30, 58); add('#bottom', 510, 58); add('#gone-1', 10, 10); add('#gone-2', 3000, 9000); }
+  localStorage.setItem('gauntlet-layers-odd.threads', JSON.stringify(list));
+})();
+</script>
+<script src="/tests/gauntlet/kit.js" data-group="layers-odd"></script></head>
+<body><div class="wrap">
+<h1>Odd pages</h1>
+<div class="wide"></div>
+<div id="blocks"></div>
+</div>
+<script>
+(function () {
+  var b = document.getElementById('blocks');
+  for (var i = 0; i < 60; i++) { var d = document.createElement('div'); d.className = 'blk'; d.id = 'blk-' + i; d.textContent = 'Block ' + (i + 1) + '. Words for two notes.'; b.appendChild(d); }
+  if (MODE === 'rtl') { var fl = document.createElement('div'); fl.id = 'far-left'; fl.textContent = 'Far to the left, where this page overflows'; document.body.appendChild(fl); }
+  if (MODE === 'edge') {
+    var f1 = document.createElement('div'); f1.className = 'far'; f1.id = 'far-top'; f1.textContent = 'At the far right'; document.body.appendChild(f1);
+    var f2 = document.createElement('div'); f2.className = 'far'; f2.id = 'far-bottom'; f2.textContent = 'Far right, near the bottom'; f2.style.top = (document.documentElement.scrollHeight - 80) + 'px'; document.body.appendChild(f2);
+    var bt = document.createElement('div'); bt.id = 'bottom'; bt.textContent = 'The last thing on the page'; document.body.appendChild(bt);
+  }
+  /* the page's size with the tool absent: it has not loaded yet */
+  var d = document.documentElement, s = document.scrollingElement;
+  window.__extent = [d.scrollWidth, d.scrollHeight, document.body.scrollWidth, document.body.scrollHeight];
+})();
+</script>
+<script src="/crittable/crittable.js"></script>
+</body></html>

@@ -56,6 +56,9 @@ b,strong,h2,h3{font-weight:var(--cm-fw-strong)}
   border-radius:50% 50% 50% var(--cm-r-tip);border:1.5px solid var(--cm-pin-ink);background:var(--cm-accent);color:var(--cm-pin-ink);font-size:16px;
   box-shadow:0 0 0 1px var(--cm-pin-ring),var(--cm-pin-drop);
   transition:translate var(--cm-fast) var(--cm-ease),opacity var(--cm-fast) var(--cm-ease),background-color var(--cm-fast) var(--cm-ease),box-shadow var(--cm-fast) var(--cm-ease)}
+.plane{position:absolute;left:0;top:0;width:0;height:0;overflow:clip;pointer-events:none}
+.plane>.pin.inpage{position:absolute}
+.frame{position:fixed;inset:0;visibility:hidden;pointer-events:none}
 .pin .face{width:calc(var(--pin-d) - 9px);height:calc(var(--pin-d) - 9px);pointer-events:none;background:var(--av);color:var(--av-ink)}
 .pin:hover,.pin.is-hover,.pin.hot{translate:0 -2px}
 .pin.hot{box-shadow:0 0 0 3px var(--cm-accent),0 0 0 4.5px var(--cm-pin-ink)}

@@ -66,6 +66,7 @@ BOOLS.forEach(b => Object.defineProperty(Element.prototype, b, {
 class Shadow {
   constructor(host) { this.host = host; this.children = []; this.parentNode = null; this.ownerDocument = host.ownerDocument; this.activeElement = null; }
   append(...kids) { Element.prototype.append.apply(this, kids); }
+  insertBefore(n, ref) { Element.prototype.insertBefore.call(this, n, ref); }
   contains(n) { return Element.prototype.contains.call(this, n); }
   querySelectorAll(sel) { return queryAll(this, sel); }
   querySelector(sel) { return queryAll(this, sel)[0] || null; }

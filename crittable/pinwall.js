@@ -2376,7 +2376,7 @@ aside.fail .listing{display:none}
 
   /* ---------- placing mode ---------- */
   /* the cursor is the pin itself, tip on the hotspot, so what you carry is what lands */
-  const cursorSheet = build('style', { text: 'html.pw-aim,html.pw-aim *{cursor:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2228%22 height=%2228%22 viewBox=%220 0 28 28%22%3E%3Cpath d=%22M3 25V14A11 11 0 0 1 25 14A11 11 0 0 1 14 25z%22 fill=%22' + encodeURIComponent(TOKENS.light.accent) + '%22 stroke=%22' + encodeURIComponent(SCALE['pin-ink']) + '%22 stroke-width=%222%22/%3E%3C/svg%3E") 3 25,crosshair!important}html.pw-calm *{cursor:revert!important}::highlight(pw-quote){background-color:' + TOKENS.light.halo + '}html.pw-aim ::selection{background-color:' + TOKENS.light.halo + ';color:inherit}' + OPTS.tagName + '::backdrop,' + OPTS.tagName + '-editor::backdrop{display:none!important}' });
+  const cursorSheet = build('style', { text: 'html.pw-aim,html.pw-aim *{cursor:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2228%22 height=%2228%22 viewBox=%220 0 28 28%22%3E%3Cpath d=%22M3 25V14A11 11 0 0 1 25 14A11 11 0 0 1 14 25z%22 fill=%22' + encodeURIComponent(TOKENS.light.accent) + '%22 stroke=%22' + encodeURIComponent(SCALE['pin-ink']) + '%22 stroke-width=%222%22/%3E%3C/svg%3E") 3 25,crosshair!important}html.pw-calm *{cursor:revert!important}::highlight(pw-quote){background-color:' + TOKENS.light.halo + '}html.pw-aim ::selection{background-color:' + TOKENS.light.halo + ';color:inherit}' + OPTS.tagName + '::backdrop,' + OPTS.tagName + '-editor::backdrop{display:none!important}@media print{' + OPTS.tagName + ',' + OPTS.tagName + '-editor{display:none!important}::highlight(pw-quote){background-color:transparent}}' });
   document.head.append(cursorSheet);
   const setAiming = on => {
     if (on && READ_ONLY) { warn('You are reading only.'); return; }
@@ -2819,6 +2819,11 @@ aside.fail .listing{display:none}
   addEventListener('crittable:close-panel', fromPage(shutPanel));
   addEventListener('crittable:toggle-panel', fromPage(() => { if (W.sideOpen) shutPanel(); else toggleSide(true); }));
   let hostPad = null;
+  /* PRINT: a printed page is the page. The tool's elements are not printed (the stylesheet in <head>), quoted words are
+     not tinted, and the room the panel takes is given back for the print, then taken again. */
+  let printing = false;
+  addEventListener('beforeprint', () => { printing = true; seatSide(false); });
+  addEventListener('afterprint', () => { printing = false; seatSide(false); });
   const seatSide = glide => {
     panel.classList.toggle('left', W.side === 'left'); panel.classList.toggle('right', W.side !== 'left');
     panel.classList.toggle('shut', !W.sideOpen);
@@ -2827,7 +2832,7 @@ aside.fail .listing{display:none}
     if (!hostPad) hostPad = { Left: rootEl.style.paddingLeft, Right: rootEl.style.paddingRight };
     rootEl.style.paddingLeft = hostPad.Left; rootEl.style.paddingRight = hostPad.Right;
     /* on a phone the panel covers the page: padding it aside would leave a sliver of page nobody can use */
-    const taken = W.sideOpen && !sheetMode() ? PANEL_W : 0;
+    const taken = W.sideOpen && !sheetMode() && !printing ? PANEL_W : 0;
     if (taken) rootEl.style['padding' + (W.side === 'left' ? 'Left' : 'Right')] = taken + 'px';
     /* Padding moves what is in the page's flow. A fixed element, or one sized in vw, is measured against the window and
        never sees it, so the page is also told how much room the panel takes on each side (0px when it takes none), and a

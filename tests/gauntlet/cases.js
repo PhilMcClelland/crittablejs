@@ -466,6 +466,26 @@ for (const [name, on, prop] of [['html-transform', 'html', 'transform:translateZ
     await t.page.evaluate(() => document.querySelector('[data-g="blk-14"]').scrollIntoView({ block: 'center' })); await t.wait(300);
     await t.page.mouse.wheel(0, 150); await t.wait(600); await t.on(n, 'scrolled after');
   });
+add('layers/print', 'printing the page prints the page: no pin, no panel, no launcher, and the room the open panel takes is given back', async t => {
+  await t.go(F + 'layers/many.html', { boot: 2500 }); await t.wait(600);
+  const own = await t.page.evaluate(() => getComputedStyle(document.documentElement).paddingRight);
+  await t.page.locator('pin-note-board .dock button').first().click(); await t.wait(600);
+  const open = await t.page.evaluate(() => getComputedStyle(document.documentElement).paddingRight);
+  t.check(open !== own, 'the open panel takes no room on screen (' + open + '), so this case checks nothing');
+  const shown = () => t.page.evaluate(() => [...document.querySelectorAll('pin-note-board, pin-note-board-editor')].filter(h => getComputedStyle(h).display !== 'none').length);
+  await t.page.emulateMedia({ media: 'print' }); await t.wait(200);
+  t.check(await shown() === 0, 'with print media the tool is still drawn');
+  await t.page.emulateMedia({ media: 'screen' }); await t.wait(200);
+  t.check(await shown() > 0, 'back on screen the tool is gone');
+  if (t.page.context().browser().browserType().name() === 'chromium') {
+    /* a real print: what the page looks like while it prints, read in the page's own beforeprint, which runs after ours */
+    await t.page.evaluate(() => addEventListener('beforeprint', () => { window.__printPad = getComputedStyle(document.documentElement).paddingRight; }));
+    await t.page.pdf({ format: 'A4' });
+    const pad = await t.page.evaluate(() => window.__printPad);
+    t.check(pad === own, 'while printing the page still makes room for the panel: padding ' + pad + ', the page\'s own ' + own);
+    t.check(await t.page.evaluate(() => getComputedStyle(document.documentElement).paddingRight) === open, 'after printing the panel does not take its room back');
+  }
+});
 add('layers/rtl-page', 'dir=rtl, a page that scrolls sideways to the left: every pin on its spot, scrolled both ways, and no added scroll', async t => {
   await t.go(F + 'layers/odd.html?mode=rtl', { boot: 2500 }); await t.wait(800);
   await allOnSpot(t, 'at rest', ODD); await sameExtent(t, 'at rest');

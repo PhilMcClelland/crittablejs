@@ -1252,33 +1252,25 @@ aside.fail .listing{display:none}
      changes, never because it scrolled.
      - The page layer: one element of ours just before the tool's own, at the page's origin. Its pins are drawn above the page
        and under every surface of the tool, as before.
-     - A scroll-box layer: for an element inside a box that scrolls on its own and is positioned, one empty element of ours, the
-       box's last child, holds the box's pins, so they scroll and clip with it. Its own style is fixed inline, `all:initial`
-       and `!important`, so the page's rules cannot touch it, and it is put back if the page re-renders it away.
      - Everything else stays on the window and is placed every frame, as before: an element that is fixed or sticky, under a
-       transform or a running animation, in a frame, in a box that scrolls but is not positioned, or anything while a modal
-       dialog is up. So does a pin while it is in use: open, previewed, focused, pressed or carried, because the note's card
+       transform or a running animation, in a frame, inside a box that scrolls on its own, or anything while a modal dialog
+       is up. A scroll box gets no layer of ours inside it: anything put among the page's own elements changes which of the
+       page's rules match them (:last-child, :empty, a count of children), and the page's styles are not ours to change. So does a pin while it is in use: open, previewed, focused, pressed or carried, because the note's card
        and the drag work in window coordinates.
-     A layer is cut to its box's size (overflow clip), so a pin near the far edge never makes the page or the box scroll. */
+     The layer is cut to the page's size (overflow clip), so a pin near the far edge never makes the page scroll. */
   const LAYER_INLINE = 'all:initial!important;display:block!important;position:absolute!important;left:0!important;top:0!important;' +
     'width:0px!important;height:0px!important;overflow:clip!important;pointer-events:none!important;';
-  const makeLayer = (z, kind) => {
+  const makeLayer = z => {
     const el = document.createElement(LAYER_TAG);
     el.style.cssText = LAYER_INLINE + (z ? 'z-index:' + z + '!important;' : '');
     const root = el.attachShadow({ mode: 'open' });
     root.append(build('style', { text: SKIN + '.pin{position:absolute}' }));
     paintTheme(el);
-    /* a scroll box's layer is inside the page's own elements: what starts or makes an action on one of its pins (a press, a
-       click, a key) goes no further up than the layer, so the box and its rows never take it for their own. Releases and
-       moves go on up, so a drag the page started that ends over a pin still ends. The tool's own listeners are on the
-       way down (capture), and see it first */
-    if (kind === 'box') for (const t of ['click', 'dblclick', 'auxclick', 'contextmenu', 'pointerdown', 'mousedown', 'touchstart', 'keydown', 'keyup', 'keypress'])
-      el.addEventListener(t, evt => evt.stopPropagation());
-    const L = { el, root, kind, gone: [] };
+    const L = { el, root };
     allLayers.add(L);
     return L;
   };
-  const pageLayer = makeLayer(2147483000, 'page');
+  const pageLayer = makeLayer(2147483000);
   { const h = primary.host; if (h.parentNode) h.parentNode.insertBefore(pageLayer.el, h); else document.body.append(pageLayer.el); }
   let sizeDirty = true;
   const sizeWatch = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { sizeDirty = true; touch(); }) : null;
@@ -1288,34 +1280,12 @@ aside.fail .listing{display:none}
       document.body.insertBefore(pageLayer.el, primary.host); sizeDirty = true;
     }
   };
-  const scrollLayers = new WeakMap();   // scroll box → its layer
-  const retiredLayers = new WeakSet();   // layers we took out ourselves: not the page throwing them out
-  const scrolledBoxes = new WeakSet();   // boxes seen scrolling: a box with overflow hidden that has scrolled once stays a scroll box
-  const layerIn = box => {
-    let L = scrollLayers.get(box);
-    if (!L) { L = makeLayer(0, 'box'); scrollLayers.set(box, L); L.box = box; if (sizeWatch) sizeWatch.observe(box); }
-    if (L.el.parentNode === box && !L.el.nextElementSibling) return L;
-    if (L.placed && L.el.parentNode !== box) {
-      /* thrown out by the page: put back, unless it keeps happening, and then the page wins */
-      const now = clock(); L.gone = L.gone.filter(t => now - t < TIME.fight); L.gone.push(now);
-      if (L.gone.length >= 5) return null;
-    }
-    try { if (box.moveBefore && L.el.parentNode === box) box.moveBefore(L.el, null); else box.append(L.el); } catch (_) { box.append(L.el); }
-    L.placed = true; sizeDirty = true;
-    return L;
-  };
+  const scrolledBoxes = new WeakSet();   // boxes seen scrolling: a box with overflow hidden that has scrolled once is a scroll box
   const sizeLayers = () => {
     sizeDirty = false;
-    for (const L of allLayers) if (!L.el.isConnected && L.kind === 'box' && !L.root.querySelector('.pin')) allLayers.delete(L);
-    /* a box none of whose elements has a pin any more (its notes deleted, or another page) loses its layer: nothing of ours
-       stays inside the page's elements longer than it is needed. One with a pin out on the window (an open note) keeps it */
-    for (const L of [...allLayers]) if (L.kind === 'box' && L.el.isConnected && !L.root.querySelector('.pin') && !holdsPin(L.box)) {
-      retiredLayers.add(L.el); L.el.remove(); scrollLayers.delete(L.box); allLayers.delete(L); if (sizeWatch) sizeWatch.unobserve(L.box);
-    }
     const live = [...allLayers].filter(L => L.el.isConnected);
     for (const L of live) { L.el.style.setProperty('width', '0px', 'important'); L.el.style.setProperty('height', '0px', 'important'); }
     const sizes = live.map(L => {
-      if (L.kind === 'box') return [L.box.scrollWidth || 0, L.box.scrollHeight || 0];
       const d = document.documentElement, o = L.el.getBoundingClientRect();
       return [(d.scrollWidth || 0) - (o.left + (window.scrollX || 0)), (d.scrollHeight || 0) - (o.top + (window.scrollY || 0))];
     });
@@ -1344,18 +1314,13 @@ aside.fail .listing{display:none}
       for (let n = elm; n && n !== document.documentElement; n = upOf(n)) {
         const cs = getComputedStyle(n);
         if (cs.position === 'fixed' || cs.position === 'sticky' || boxes(cs)) { v = null; break; }
-        if (n !== elm && scrollsOwn(n, cs)) { v = cs.position === 'static' ? null : n; break; }
+        if (n !== elm && scrollsOwn(n, cs)) { v = null; break; }
       }
       if (v && (inMotion(elm) || busyEl(elm))) v = null;
       tierMemo.set(elm, { at: now, v, gen: tierGen });
     }
     if (v === 'page') { pageHome(); return pageLayer; }
-    return v ? layerIn(v) : null;
-  };
-  /* a pin's stacking among the page's own: as on the window for the page layer; inside a scroll box, only what lies inside it counts */
-  const zInBox = (elm, box) => {
-    for (let n = elm; n && n !== box; n = upOf(n)) { const v = parseInt(getComputedStyle(n).zIndex, 10); if (!Number.isNaN(v)) return v; }
-    return 0;
+    return null;
   };
   /* move a pin between the window and a layer, keeping focus where the browser has it */
   const housePin = (btn, root) => {
@@ -1514,7 +1479,7 @@ aside.fail .listing{display:none}
   const stirred = new Map();
   const restyled = new WeakMap();   // one write is a change of state (a class for a scrolled header, say), a second soon after is motion
   const stir = n => {
-    if (n === document.documentElement || n === document.body || scrollLayers.has(n)) return true;   // these carry their layer along with them
+    if (n === document.documentElement || n === document.body) return true;   // these carry the page layer along with them
     /* only a write that moved it counts (a custom property written on a wrapper on every scroll moves nothing): where it
        sits in its offset parent, its size, and its transform */
     /* answers whether the write can have moved anything else: its box changed, or there was nothing to compare with */
@@ -1574,7 +1539,6 @@ aside.fail .listing{display:none}
       const elm = resolveEl(th);
       if (!elm) {
         seeking = true; put(entry2.btn, 'visibility', 'hidden');
-        if (entry2.layer && entry2.layer.kind === 'box' && !entry2.press) moves.push([entry2, null]);   // its box keeps nothing of ours for a pin that is not there
         W.tried[id] = now; W.tries[id] = tries + 1;
         if (tries + 1 >= 6) { W.lostAt[id] = now; W.rounds[id] = (W.rounds[id] || 0) + 1; }
         markState(id, tries + 1 >= 6 ? 'lost' : 'wait');
@@ -1608,18 +1572,16 @@ aside.fail .listing{display:none}
       const L = needsWindow(id, entry2) ? null : (entry2.layer && !full ? entry2.layer : layerFor(elm));
       if (L !== (entry2.layer || null) && !entry2.press) moves.push([entry2, L]);
       const Lnow = entry2.press ? entry2.layer || null : L;   // a pressed pin stays where it is (see armPin)
-      /* covered, so not drawn (see isCovered). A pin in a scroll box's layer whose spot the box has scrolled out of sight is
-         not covered: the box clips it itself, and it slides back in with its row, already in place */
-      const cx = x + PIN_SZ / 2, cy = y + PIN_SZ / 2, bx = Lnow && Lnow.kind === 'box' ? rectOnce(Lnow.box) : null;
-      const clipped = !!bx && (cx < bx.left || cx > bx.right || cy < bx.top || cy > bx.bottom);
-      const covered = !open && !clipped && isCovered(entry2, elm, cx, cy, b);
+      /* covered, so not drawn (see isCovered) */
+      const cx = x + PIN_SZ / 2, cy = y + PIN_SZ / 2;
+      const covered = !open && isCovered(entry2, elm, cx, cy, b);
       if (Lnow) {
         const o = originOf(Lnow), lx = Math.round(x - o.left), ly = Math.round(y - o.top);
         entry2.lx = lx; entry2.ly = ly;
-        if (Lnow.w != null && (lx + PIN_SZ / 2 > Lnow.w || ly + PIN_SZ / 2 > Lnow.h)) sizeDirty = true;   // its spot is past the layer's edge: the box grew
+        if (Lnow.w != null && (lx + PIN_SZ / 2 > Lnow.w || ly + PIN_SZ / 2 > Lnow.h)) sizeDirty = true;   // its spot is past the layer's edge: the page grew
         if (sizeWatch && entry2.watched !== elm) { if (entry2.watched) sizeWatch.unobserve(entry2.watched); sizeWatch.observe(elm); entry2.watched = elm; }
         put(entry2.btn, 'transform', 'translate(' + lx + 'px,' + ly + 'px)');
-        put(entry2.btn, 'zIndex', Lnow === pageLayer ? Math.max(5, zNear(elm) + 1) : zInBox(elm, Lnow.box) + 1);
+        put(entry2.btn, 'zIndex', Math.max(5, zNear(elm) + 1));
       } else if (!covered) {
         live++;
         put(entry2.btn, 'transform', 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px)');
@@ -1631,7 +1593,7 @@ aside.fail .listing{display:none}
       if (bub && bub.id === id) writes.push(bubMove);
       else if (W.openId === id && threadBox && threadBox.classList.contains('adrift')) writes.push(drawThread);
       W.tries[id] = 0;
-      const onscreen = !clipped && b.bottom > 0 && b.top < innerHeight && b.right > 0 && b.left < innerWidth;
+      const onscreen = b.bottom > 0 && b.top < innerHeight && b.right > 0 && b.left < innerWidth;
       markState(id, onscreen ? 'shown' : 'off');
     } catch (_) { put(entry2.btn, 'visibility', 'hidden'); } }
     for (const [entry2, L] of moves) { housePin(entry2.btn, L ? L.root : ROOT); entry2.layer = L; }
@@ -3058,9 +3020,9 @@ aside.fail .listing{display:none}
   { let seen = location.href; setInterval(() => { if (location.href !== seen) { seen = location.href; routeChanged(); } }, 250); }
   /* what can move the page's layout without a node or a class changing (see shake) */
   addEventListener('resize', () => { sizeDirty = true; shake(); });
-  /* a box's own scroll does not bubble: caught on the way down. The first scroll of a box with no layer says it scrolls
-     after all (a carousel moved by script, overflow hidden): its pins' layers are worked out again */
-  document.addEventListener('scroll', evt => { const n = evt.target; if (n instanceof Element && !scrolledBoxes.has(n)) { scrolledBoxes.add(n); if (!scrollLayers.has(n)) touch([n]); } glance(); }, { capture: true, passive: true });
+  /* a box's own scroll does not bubble: caught on the way down. The first scroll of a box says it scrolls after all (a
+     carousel moved by script, overflow hidden): its pins leave the page layer for the window */
+  document.addEventListener('scroll', evt => { const n = evt.target; if (n instanceof Element && !scrolledBoxes.has(n)) { scrolledBoxes.add(n); touch([n]); } glance(); }, { capture: true, passive: true });
   document.addEventListener('scrollend', () => { lastLook = 0; glance(); }, true);
   /* only a transition of where or how big counts: a colour fading on hover moves nothing */
   const moves = evt => !evt.propertyName || /^(all|transform|translate|rotate|scale|top|left|right|bottom|inset.*|margin.*|padding.*|width|height|min-.*|max-.*|flex.*|grid.*|font-size|line-height|border.*-width|offset.*|zoom)$/.test(evt.propertyName);
@@ -3089,7 +3051,7 @@ aside.fail .listing{display:none}
     /* our own layers going in and out are not the page changing, unless the page threw one out */
     let nodes = false, elements = false, thrown = false; const touched = [], restyledNow = [];
     for (const m of muts) {
-      if (m.type === 'childList' && [...m.removedNodes].some(n => ourNode(n) && n.localName === LAYER_TAG && !retiredLayers.has(n))) thrown = true;
+      if (m.type === 'childList' && [...m.removedNodes].some(n => ourNode(n) && n.localName === LAYER_TAG)) thrown = true;
       if (ourNode(m.target) || (m.type === 'childList' && [...m.addedNodes, ...m.removedNodes].every(ourNode))) continue;
       if (m.type !== 'attributes') nodes = true;
       if (m.type === 'childList' && [...m.addedNodes, ...m.removedNodes].some(n => n.nodeType === 1)) elements = true;

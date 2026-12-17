@@ -263,14 +263,11 @@ const pinHome = (t, n) => t.page.evaluate(n => {
   const h = p.getRootNode().host; return { tag: h.localName, inBox: h.parentNode && h.parentNode.dataset ? h.parentNode.dataset.g || null : null };
 }, n.n);
 const sideways = t => t.page.evaluate(() => [document.documentElement.scrollWidth, ...[...document.querySelectorAll('.box')].map(b => b.scrollWidth)]);
-add('layers/positioned-box', 'a pin in a positioned scroll box sits in the box\'s own layer, moves with its row and hides when the row leaves the box', async t => {
+add('layers/positioned-box', 'a pin in a positioned scroll box stays on the window (nothing of ours goes inside the page\'s elements), moves with its row and hides when the row leaves the box', async t => {
   await t.go(F + 'layers/'); const n = await t.place('prow'); await t.wait(300);
-  const h = await pinHome(t, n); t.check(h && h.tag === 'pin-note-board-layer' && h.inBox === 'pbox', 'the pin is not in the box\'s layer: ' + JSON.stringify(h));
+  const h = await pinHome(t, n); t.check(h && h.tag === 'pin-note-board', 'expected the pin on the window, it is in ' + JSON.stringify(h));
   await t.scrollEl('pbox', 60); await t.on(n, 'box scrolled a little', { onTop: true });
-  /* out of the box's sight the pin is clipped by the box (it keeps its place, so it slides back in with the row): not drawn
-     means nothing of ours is hit at its spot, whatever its visibility says */
-  await t.scrollEl('pbox', 'max'); await t.wait(300);
-  { const p = await t.pin(n); t.check(!p.visible || p.top === false, 'row scrolled out of the box: the pin is still drawn'); }
+  await t.scrollEl('pbox', 'max'); await t.off(n, 'row scrolled out of the box');
   await t.scrollEl('pbox', 0); await t.on(n, 'box scrolled back');
 });
 add('layers/raised-row', 'a pin in a positioned box is drawn over a row raised with z-index', async t => {
@@ -287,7 +284,7 @@ add('layers/sticky-target', 'a pin on a sticky header stays on it while the page
   for (const y of [300, 900]) { await t.scrollWin(y); await t.on(n, 'at scroll ' + y); }
   const h = await pinHome(t, n); t.check(h && h.tag === 'pin-note-board', 'expected the pin on the window, it is in ' + JSON.stringify(h));
 });
-add('layers/rebuilt-box', 'a box rebuilt every 1.5s throws our layer away: the pin is put back on its row', async t => {
+add('layers/rebuilt-box', 'a box rebuilt every 1.5s (as a framework re-render does): the pin finds its row again', async t => {
   await t.go(F + 'layers/'); const n = await t.place('rrow'); await t.wait(3600);
   await t.on(n, 'after two rebuilds');
 });
@@ -309,7 +306,7 @@ add('layers/hidden-x-page', 'on a page with html, body { overflow-x: hidden } pi
   const h = await pinHome(t, n); t.check(h && h.tag === 'pin-note-board-layer' && !h.inBox, 'expected the page layer, the pin is in ' + JSON.stringify(h));
   await t.page.evaluate(() => scrollBy(0, 120)); await t.wait(300); await t.on(n, 'page scrolled', { onTop: true });
 });
-add('layers/box-grows', 'rows added above a pin in a scroll box: the box\'s layer grows with it and the pin is still drawn on its row', async t => {
+add('layers/box-grows', 'rows added above a pin in a scroll box: the pin is still drawn on its row', async t => {
   await t.go(F + 'layers/'); await t.scrollEl('pbox', 'max'); const n = await t.place('prow-edge'); await t.wait(300);
   await t.page.evaluate(() => { const box = document.querySelector('[data-g="pbox"]'); for (let i = 0; i < 10; i++) { const d = document.createElement('div'); d.className = 'row'; d.textContent = 'Added row ' + (i + 1); box.prepend(d); } });
   await t.wait(400); await t.scrollEl('pbox', 'max'); await t.on(n, 'after ten rows were added above', { onTop: true });
@@ -321,20 +318,57 @@ add('layers/page-drag-ends', 'a drag the page started and let go over a pin in a
   await t.page.mouse.move(row[0], row[1]); await t.page.mouse.down(); await t.page.mouse.move(p.cx, p.cy, { steps: 6 }); await t.page.mouse.up(); await t.wait(200);
   t.check(await t.page.evaluate(() => window.__ups) === 1, 'the page never heard the release over the pin');
 });
-add('layers/carousel-comes-back', 'a carousel with overflow hidden that went back to its first slide is still a scroll box: its pin rides along', async t => {
+add('layers/carousel-comes-back', 'a carousel with overflow hidden that went back to its first slide is still a scroll box: its pin stays on the window and rides along', async t => {
   await t.go(F + 'layers/'); await t.into('hcar'); await t.scrollEl('hcar', null, 840); await t.scrollEl('hcar', null, 0);
   const n = await t.place('hslide0', { fx: 0.85 }); await t.wait(300);
   await t.page.evaluate(() => { const d = document.createElement('p'); d.textContent = 'something new elsewhere'; document.querySelector('[data-g="elsewhere"]').appendChild(d); }); await t.wait(500);
-  { const h = await pinHome(t, n); t.check(h && h.inBox === 'hcar', 'after a change elsewhere the pin left the carousel\'s layer: ' + JSON.stringify(h)); }
+  { const h = await pinHome(t, n); t.check(h && h.tag === 'pin-note-board', 'after a change elsewhere the carousel\'s pin went back to the page layer: ' + JSON.stringify(h)); }
   await t.scrollEl('hcar', null, 120); await t.wait(300); await t.on(n, 'slide 0 part way out', { onTop: true });
   await t.scrollEl('hcar', null, 0); await t.wait(300); await t.on(n, 'back on slide 0', { onTop: true });
 });
-add('layers/layer-leaves-with-last-pin', 'when the element of the last note in a scroll box goes, the box\'s layer goes with it', async t => {
-  await t.go(F + 'layers/'); const n = await t.place('prow'); await t.wait(300);
-  const count = () => t.page.evaluate(() => document.querySelector('[data-g="pbox"]').querySelectorAll(':scope > pin-note-board-layer').length);
-  t.check(await count() === 1, 'no layer in the box with a pin in it');
-  await t.page.evaluate(() => document.querySelector('[data-g="prow"]').remove()); await t.wait(800);
-  t.check(await count() === 0, 'the box kept its layer after its last pin went');
+add('layers/page-untouched', 'with pins in every kind of box, nothing of ours is inside the page\'s elements and the page\'s own child rules match as before', async t => {
+  await t.go(F + 'layers/');
+  const look = () => t.page.evaluate(() => ({
+    ours: [...document.body.querySelectorAll('*')].filter(e => /^pin-note-board/.test(e.localName) && e.parentNode !== document.body).length,
+    lasts: ['pbox', 'ubox', 'hcar', 'rcard'].map(g => { const b = document.querySelector('[data-g="' + g + '"]'); const l = b.lastElementChild; return [l && l.localName, b.querySelectorAll(':scope > :last-child').length, b.childElementCount]; }) }));
+  const before = await look();
+  for (const g of ['prow', 'urow', 'rcard-text']) await t.place(g);
+  await t.into('hcar'); await t.place('hslide0'); await t.scrollEl('pbox', 40); await t.scrollEl('hcar', null, 100); await t.wait(400);
+  const after = await look();
+  t.check(after.ours === 0, after.ours + ' element(s) of ours inside the page\'s elements');
+  t.check(JSON.stringify(after.lasts) === JSON.stringify(before.lasts), 'the boxes\' children changed: ' + JSON.stringify(before.lasts) + ' -> ' + JSON.stringify(after.lasts));
+});
+/* every pin drawn on the page sits on its own note's spot: its middle is the same small step from the spot for all of them
+   (the pin's own shape), within 1px. Pins are known by number, and a note's number is its place by time */
+const allOnSpot = (t, msg) => t.page.evaluate(() => {
+  const list = JSON.parse(localStorage.getItem('gauntlet-layers-many.threads') || '[]').sort((a, b) => a.created - b.created);
+  const roots = [...document.querySelectorAll('pin-note-board, pin-note-board-layer')].map(e => e.shadowRoot);
+  const out = [];
+  for (const r of roots) for (const p of r.querySelectorAll('.pin:not(.draft)')) {
+    if (getComputedStyle(p).visibility !== 'visible') continue;
+    const pr = p.getBoundingClientRect(); if (pr.bottom < 0 || pr.top > innerHeight || pr.right < 0 || pr.left > innerWidth) continue;
+    const m = /^Note (\d+) by/.exec(p.getAttribute('aria-label') || ''); const th = m && list[+m[1] - 1]; if (!th) { out.push({ n: m && m[1], bad: 'no note' }); continue; }
+    const b = document.querySelector(th.anchor.v).getBoundingClientRect();
+    out.push({ n: +m[1], dx: pr.left + pr.width / 2 - (b.left + th.anchor.dx), dy: pr.top + pr.height / 2 - (b.top + th.anchor.dy) });
+  }
+  return out;
+}).then(out => {
+  const ok = out.filter(o => !o.bad); const med = k => ok.map(o => o[k]).sort((a, b) => a - b)[Math.floor(ok.length / 2)];
+  const mx = med('dx'), my = med('dy');
+  const off = out.filter(o => o.bad || Math.abs(o.dx - mx) > 1 || Math.abs(o.dy - my) > 1 || Math.abs(mx) > 32 || Math.abs(my) > 32);
+  t.check(out.length >= 5, msg + ': only ' + out.length + ' pins drawn');
+  t.check(!off.length, msg + ': ' + off.length + ' of ' + out.length + ' pins are off their spots (usual step ' + mx.toFixed(1) + ',' + my.toFixed(1) + '): ' + JSON.stringify(off.slice(0, 5).map(o => o.bad ? o : { n: o.n, dx: +o.dx.toFixed(1), dy: +o.dy.toFixed(1) })));
+  return out.length;
+});
+add('layers/every-pin-on-its-spot', '230 notes (page blocks, two scroll boxes, a sticky header): every pin drawn sits on its own spot, at rest and after scrolling', async t => {
+  await t.go(F + 'layers/many.html', { boot: 2500 }); await t.wait(800);
+  await allOnSpot(t, 'at rest');
+  await t.page.mouse.move(640, 400); await t.page.mouse.wheel(0, 900); await t.wait(800); await allOnSpot(t, 'after a 900px wheel');
+  await t.page.mouse.wheel(0, 2600); await t.wait(800); await allOnSpot(t, 'after another 2600px');
+  await t.page.evaluate(() => scrollTo(0, 0)); await t.wait(500);
+  await t.page.evaluate(() => { document.getElementById('pbox').scrollTop = 150; document.getElementById('ubox').scrollTop = 90; }); await t.wait(600);
+  await allOnSpot(t, 'after both boxes scrolled');
+  await t.resize(900, 700); await t.wait(600); await allOnSpot(t, 'after a resize');
 });
 add('layers/no-sideways-scroll', 'a pin near the right edge of the page or of a box never makes either scroll sideways', async t => {
   await t.go(F + 'layers/'); const before = await sideways(t);

@@ -7,6 +7,8 @@
    bodyscroll  html, body { height: 100% } and body { overflow: auto }: the body's overflow goes to the window, which scrolls
    bodybox     html { overflow: hidden } and body { height: 100%; overflow: auto }: the body is a scroll box of its own
    zoom        body { zoom: 1.5 }
+   htmlzoom    html { zoom: 1.25 }
+   wrapzoom    a wrapper around the notes' elements with { zoom: 1.5 }; the tool's own element is not inside it
    rtl         dir=rtl, a page that scrolls sideways (to the left), with a note on an element far to the left
    Notes are made before the tool loads; each has its own time, so its number is its place in this list. */
 var MODE = (/mode=(\w+)/.exec(location.search) || [])[1] || 'edge';
@@ -15,6 +17,8 @@ document.write('<style>' + ({
   bodyscroll: 'html,body{height:100%}body{overflow:auto}',
   bodybox: 'html{overflow:hidden;height:100%}body{height:100%;overflow:auto;margin:0}',
   zoom: 'body{zoom:1.5}',
+  htmlzoom: 'html{zoom:1.25}',
+  wrapzoom: '.wrap{zoom:1.5}',
   rtl: '.wide{width:2400px;height:10px}#far-left{position:absolute;right:2100px;top:300px;width:200px;padding:10px;background:#eef}'
 })[MODE] + '</style>');
 if (MODE === 'rtl') document.documentElement.dir = 'rtl';

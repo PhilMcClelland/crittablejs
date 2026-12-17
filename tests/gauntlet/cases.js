@@ -433,6 +433,13 @@ add('layers/zoomed-body', 'body { zoom: 1.5 }: every pin on its spot, at rest an
   await t.page.mouse.move(640, 400); await t.page.mouse.wheel(0, 1500); await t.wait(800);
   await allOnSpot(t, 'scrolled', ODD); await sameExtent(t, 'scrolled');
 });
+for (const [mode, css] of [['htmlzoom', 'html { zoom: 1.25 }'], ['wrapzoom', 'a wrapper with { zoom: 1.5 }']])
+  add('layers/zoomed-' + mode.replace('zoom', ''), css + ': every pin on its spot, at rest and scrolled, and no added scroll', async t => {
+    await t.go(F + 'layers/odd.html?mode=' + mode, { boot: 2500 }); await t.wait(800);
+    await allOnSpot(t, 'at rest', ODD); await sameExtent(t, 'at rest');
+    await t.page.mouse.move(640, 400); await t.page.mouse.wheel(0, 1500); await t.wait(800);
+    await allOnSpot(t, 'scrolled', ODD); await sameExtent(t, 'scrolled');
+  });
 add('layers/rtl-page', 'dir=rtl, a page that scrolls sideways to the left: every pin on its spot, scrolled both ways, and no added scroll', async t => {
   await t.go(F + 'layers/odd.html?mode=rtl', { boot: 2500 }); await t.wait(800);
   await allOnSpot(t, 'at rest', ODD); await sameExtent(t, 'at rest');

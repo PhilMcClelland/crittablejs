@@ -98,7 +98,6 @@ for th in ("light", "dark"):
         for bg in ["raised", "base", "strip", "input"]: res.append((fg, bg, ratio(t[fg], t[bg]), 4.5))
     res.append(("accent-ink", "accent-wash/raised", ratio(t["accent-ink"], over(t["accent-wash"], t["raised"])), 4.5))
     res.append(("on-accent", "accent", ratio(t["on-accent"], t["accent"]), 4.5))
-    res.append(("on-accent", "accent-deep", ratio(t["on-accent"], t["accent-deep"]), 4.5))
     res.append(("pin-ink", "accent", ratio(S["pin-ink"], t["accent"]), 4.5))
     res.append(("text", "accent-wash/raised", ratio(t["text"], over(t["accent-wash"], t["raised"])), 4.5))
     res.append(("on-err", "err", ratio(t["on-err"], t["err"]), 4.5))

@@ -7,6 +7,10 @@
    bodyscroll  html, body { height: 100% } and body { overflow: auto }: the body's overflow goes to the window, which scrolls
    bodybox     html { overflow: hidden } and body { height: 100%; overflow: auto }: the body is a scroll box of its own
    zoom        body { zoom: 1.5 }
+   htmlzoom    html { zoom: 1.25 }
+   wrapzoom    a wrapper around the notes' elements with { zoom: 1.5 }; the tool's own element is not inside it
+   trap        ?trap=html|body&prop=...: a property on <html> or <body> that makes it hold fixed children to its own box
+               (transform, filter, contain: paint ...), so the window is no longer what fixed things sit on
    rtl         dir=rtl, a page that scrolls sideways (to the left), with a note on an element far to the left
    Notes are made before the tool loads; each has its own time, so its number is its place in this list. */
 var MODE = (/mode=(\w+)/.exec(location.search) || [])[1] || 'edge';
@@ -15,6 +19,9 @@ document.write('<style>' + ({
   bodyscroll: 'html,body{height:100%}body{overflow:auto}',
   bodybox: 'html{overflow:hidden;height:100%}body{height:100%;overflow:auto;margin:0}',
   zoom: 'body{zoom:1.5}',
+  htmlzoom: 'html{zoom:1.25}',
+  wrapzoom: '.wrap{zoom:1.5}',
+  trap: (function () { var q = new URLSearchParams(location.search); return (q.get('trap') || 'body') + '{' + (q.get('prop') || 'transform:translateZ(0)') + '}'; })(),
   rtl: '.wide{width:2400px;height:10px}#far-left{position:absolute;right:2100px;top:300px;width:200px;padding:10px;background:#eef}'
 })[MODE] + '</style>');
 if (MODE === 'rtl') document.documentElement.dir = 'rtl';
@@ -36,7 +43,7 @@ if (MODE === 'rtl') document.documentElement.dir = 'rtl';
 <script>
 (function () {
   var b = document.getElementById('blocks');
-  for (var i = 0; i < 60; i++) { var d = document.createElement('div'); d.className = 'blk'; d.id = 'blk-' + i; d.textContent = 'Block ' + (i + 1) + '. Words for two notes.'; b.appendChild(d); }
+  for (var i = 0; i < 60; i++) { var d = document.createElement('div'); d.className = 'blk'; d.id = 'blk-' + i; d.setAttribute('data-g', 'blk-' + i); d.textContent = 'Block ' + (i + 1) + '. Words for two notes.'; b.appendChild(d); }
   if (MODE === 'rtl') { var fl = document.createElement('div'); fl.id = 'far-left'; fl.textContent = 'Far to the left, where this page overflows'; document.body.appendChild(fl); }
   if (MODE === 'edge') {
     var f1 = document.createElement('div'); f1.className = 'far'; f1.id = 'far-top'; f1.textContent = 'At the far right'; document.body.appendChild(f1);

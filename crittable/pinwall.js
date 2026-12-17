@@ -835,8 +835,10 @@ textarea.warn-off{transition:border-color var(--cm-linger) var(--cm-ease),box-sh
 .composer .err{padding:0 var(--cm-s1)}
 .thread .card-err{margin:0;padding:var(--cm-s2) var(--cm-s3) 0}
 .send{width:32px;height:32px;flex:none;display:grid;place-items:center;border:1px solid var(--cm-accent-edge);border-radius:var(--cm-r-md);font-size:16px;
-  background:var(--cm-accent);color:var(--cm-on-accent);transition:background-color var(--cm-fast) var(--cm-ease),color var(--cm-fast) var(--cm-ease)}
-.send:hover:not(:disabled),.send.is-hover{background:var(--cm-accent-deep)}
+  background:var(--cm-accent);color:var(--cm-on-accent);transition:background-color var(--cm-fast) var(--cm-ease),color var(--cm-fast) var(--cm-ease),box-shadow var(--cm-fast) var(--cm-ease)}
+/* ONE YELLOW: an accent fill is the same yellow at rest, hovered and pressed, the yellow of the mark and the pins. A state
+   shows as an ink ring inside the edge: one pixel hovered, two pressed. A deeper or paler yellow read as a second accent. */
+.send:hover:not(:disabled),.send.is-hover{box-shadow:inset 0 0 0 1px var(--cm-pin-ink)}
 .send:disabled{background:var(--cm-send-off);color:var(--cm-send-off-ink);border-color:transparent;cursor:not-allowed}
 .saving textarea{opacity:.7}
 .saving .send,.saving .send:disabled{background:var(--cm-accent);color:transparent;position:relative;cursor:progress}
@@ -845,8 +847,8 @@ textarea.warn-off{transition:border-color var(--cm-linger) var(--cm-ease),box-sh
 .failed textarea{border-color:var(--cm-err)}
 .row{display:flex;justify-content:flex-end;align-items:center;gap:var(--cm-s2);margin-top:var(--cm-s2)}
 .btn{background:var(--cm-accent);border:1px solid var(--cm-accent-edge);border-radius:var(--cm-r-md);color:var(--cm-on-accent);padding:5px var(--cm-s3);font-weight:var(--cm-fw-strong);
-  transition:background-color var(--cm-fast) var(--cm-ease)}
-.btn:hover:not(:disabled){background:var(--cm-accent-deep)}
+  transition:background-color var(--cm-fast) var(--cm-ease),box-shadow var(--cm-fast) var(--cm-ease)}
+.btn:hover:not(:disabled),.btn.is-hover:not(:disabled){box-shadow:inset 0 0 0 1px var(--cm-pin-ink)}
 .btn:disabled{background:var(--cm-send-off);color:var(--cm-send-off-ink);border-color:transparent;cursor:not-allowed}
 .btn.danger{background:var(--cm-err);color:var(--cm-on-err);border-color:transparent}
 .quiet{background:transparent;border:0;border-radius:var(--cm-r-md);padding:5px var(--cm-s2);color:var(--cm-text-meta);
@@ -882,7 +884,7 @@ aside.scrolled .tools{border-bottom-color:var(--cm-border-hair)}
 .find input{align-self:stretch}
 /* the panel's one filled control: it starts a note, which is the only live thing here */
 .tools .add{display:inline-flex;align-items:center;gap:var(--cm-s1);flex:none;white-space:nowrap;padding:5px var(--cm-s2) 5px 6px}
-.tools .add[aria-pressed=true]{background:var(--cm-accent-deep)}
+.tools .add[aria-pressed=true],.tools .add[aria-pressed=true]:hover:not(:disabled){box-shadow:inset 0 0 0 2px var(--cm-pin-ink)}
 .find{position:relative;flex:1;display:flex;align-items:center}
 .find>.ic{position:absolute;left:var(--cm-s2);color:var(--cm-text-hint);pointer-events:none}
 .find input{padding-left:28px;padding-right:28px}
@@ -1002,12 +1004,23 @@ aside.fail .listing{display:none}
      unless that box is transformed: the host never is, and inside a dialog it goes back to being fixed over the window. */
   const HOST_FIXED = 'all:initial;position:fixed;inset:0;pointer-events:none;z-index:2147483000';
   const HOST_PAGE = 'all:initial;position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;z-index:2147483000';
+  /* STYLESHEETS: the tool's styles are constructed stylesheets (new CSSStyleSheet, adopted by a shadow root or the
+     document), never a <style> element. A page's Content Security Policy can block inline <style> unless it names the
+     sheet's hash, which changes with every release; a constructed sheet is made through the CSSOM, which a policy does
+     not cover, so the one script still needs nothing else. One sheet serves every shadow root of ours. Where a browser
+     has no constructed sheets, a <style> element does the same. */
+  const sheetOf = text => { try { const sh = new CSSStyleSheet(); sh.replaceSync(text); return sh; } catch (_) { return null; } };
+  const adopt = (root, sheet, text) => {
+    if (sheet && root && Array.isArray(root.adoptedStyleSheets)) { root.adoptedStyleSheets = root.adoptedStyleSheets.concat(sheet); return; }
+    const el = build('style', { text }); if (root === document) document.head.append(el); else root.append(el);
+  };
+  const skinSheet = sheetOf(SKIN);
   const makeHost = (parent, tag) => {
     const host = document.createElement(String(tag));
     host.style.cssText = HOST_FIXED;
     host.dataset.version = VERSION;   // so anyone can see which version a page is running
     const root = host.attachShadow({ mode: 'open' });
-    root.append(build('style', { text: SKIN }));
+    adopt(root, skinSheet, SKIN);
     paintTheme(host);
     parent.append(host);
     sheetRoom(host);
@@ -1055,7 +1068,7 @@ aside.fail .listing{display:none}
      page's size; a pin held to the page sits in it, one fixed to the window ignores it (see housePin). It makes no stacking
      context, so a pin stacks against the rest of the tool by its own z-index, as it always has */
   const plane = build('div', { class: 'plane' });
-  ROOT.insertBefore(plane, ROOT.children[1] || null);
+  ROOT.insertBefore(plane, [...ROOT.children].find(n => n.localName !== 'style') || null);   // first, under everything else of ours
   const hostMode = () => {
     const h = primary.host, want = h.parentNode === document.body ? HOST_PAGE : HOST_FIXED;
     if (h.style.position === (want === HOST_PAGE ? 'absolute' : 'fixed')) return;
@@ -1064,6 +1077,26 @@ aside.fail .listing{display:none}
     sheetRoom(); sizeDirty = true;
   };
   hostMode();
+  /* TRAPPED: a transform, a filter, containment or their kin on <html> or <body> makes it hold fixed children to its own
+     box (the same in every engine), so the launcher, the panel and every pin fixed to the window would scroll away with
+     the page. Then the tool's elements are lifted into the top layer as manual popovers, which sits on the window
+     whatever is above it: fixed stays on the window and the page layer still scrolls with the page. Only then, so a
+     page that does none of this sees no popover of ours. A manual popover takes no focus and closes nothing. */
+  const TRAP_WC = /transform|translate|rotate|scale|perspective|filter/, TRAP_CONTAIN = /paint|layout|strict|content/;
+  const traps = e => { if (!e) return false; const cs = getComputedStyle(e), set = v => !!v && v !== 'none';
+    return set(cs.transform) || set(cs.translate) || set(cs.rotate) || set(cs.scale) || set(cs.perspective) || set(cs.filter) ||
+      set(cs.backdropFilter || cs.webkitBackdropFilter) || TRAP_WC.test(cs.willChange || '') || TRAP_CONTAIN.test(cs.contain || '') || cs.contentVisibility === 'auto'; };
+  const canLift = typeof HTMLElement === 'function' && typeof HTMLElement.prototype.showPopover === 'function';
+  let trapped = false;
+  const lift = (h, on) => {
+    if (!canLift || !h) return;
+    on = on && h.parentNode === document.body;
+    let up = false; try { up = h.matches(':popover-open'); } catch (_) { /* no popovers */ }
+    if (on === up) return;
+    if (on) { if (h.getAttribute('popover') !== 'manual') h.setAttribute('popover', 'manual'); try { h.showPopover(); } catch (_) { /* not connected */ } }
+    else { try { h.hidePopover(); } catch (_) { /* already shut */ } h.removeAttribute('popover'); }
+  };
+  const liftAll = () => { trapped = traps(document.documentElement) || traps(document.body); for (const h of [primary.host].concat(composer ? [composer.host] : [])) lift(h, trapped); };
   /* TOP LAYER: a modal <dialog> or a popover is drawn above everything in the page, the tool included, and a modal
      makes everything outside it inert. Raising the tool above it does not help: it would be seen but not clicked, and
      a click on it would light-dismiss a popover. So while one is open the tool's elements move inside it (moveBefore
@@ -1081,7 +1114,9 @@ aside.fail .listing{display:none}
     const where = topLayer() || document.body;
     const was = primary.host.parentNode;
     if (where !== document.body && primary.host.parentNode === document.body) pinsOut();
+    if (where !== document.body) { lift(primary.host, false); if (composer) lift(composer.host, false); }
     seatIn(primary.host, where); if (composer) seatIn(composer.host, where);
+    if (where === document.body) liftAll();
     if (primary.host.parentNode !== was) { hostMode(); if (rehomeWash) rehomeWash(); shake(); }
     /* a dialog with a transform holds fixed children to its own box: put the layer back over the window */
     for (const h of [primary.host].concat(composer ? [composer.host] : [])) {
@@ -1292,6 +1327,7 @@ aside.fail .listing{display:none}
     sizeDirty = false;
     const h = primary.host, pz = h.parentElement && h.parentElement.currentCSSZoom, z = pz && Math.abs(pz - 1) > 1e-3 ? String(1 / pz) : '';
     if (h.style.zoom !== z) h.style.zoom = z;
+    liftAll();
     if (h.parentNode !== document.body) return;
     const el = plane, d = document.documentElement, rtl = getComputedStyle(d).direction === 'rtl';
     /* measured with the plane out of the way, so its own old size never counts */
@@ -2279,7 +2315,7 @@ aside.fail .listing{display:none}
   const showEditor = () => {
     const d = W.draft;
     const shell = makeHost(topLayer() || modalHost() || document.body, OPTS.tagName + '-editor');
-    composer = shell;
+    composer = shell; lift(shell.host, trapped);
     const { card, field, save, err } = composerParts({ esc: () => { const back = d.back; dropDraft(); (back && back.isConnected ? back : pinTool).focus(); }, commit: () => commit() });
     d.field = field;
     let flash = 0;
@@ -2353,8 +2389,13 @@ aside.fail .listing{display:none}
 
   /* ---------- placing mode ---------- */
   /* the cursor is the pin itself, tip on the hotspot, so what you carry is what lands */
-  const cursorSheet = build('style', { text: 'html.pw-aim,html.pw-aim *{cursor:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2228%22 height=%2228%22 viewBox=%220 0 28 28%22%3E%3Cpath d=%22M3 25V14A11 11 0 0 1 25 14A11 11 0 0 1 14 25z%22 fill=%22' + encodeURIComponent(TOKENS.light.accent) + '%22 stroke=%22' + encodeURIComponent(SCALE['pin-ink']) + '%22 stroke-width=%222%22/%3E%3C/svg%3E") 3 25,crosshair!important}html.pw-calm *{cursor:revert!important}::highlight(pw-quote){background-color:' + TOKENS.light.halo + '}html.pw-aim ::selection{background-color:' + TOKENS.light.halo + ';color:inherit}' });
-  document.head.append(cursorSheet);
+  /* CURSOR_FILL: the yellow of the pin cursor, exactly the accent. macOS draws cursors without the colour matching the
+     page gets, so on a wide-gamut screen it can look a little more orange than the pins. Measured on such a screen, SVG
+     and PNG with or without an sRGB tag or ICC profile all look the same, since the browser decodes them to one bitmap
+     first, so no page-side method helps. Never tune the hex: a yellow tuned for one screen is wrong on a standard one. */
+  const CURSOR_FILL = TOKENS.light.accent;
+  const pageText = 'html.pw-aim,html.pw-aim *{cursor:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2228%22 height=%2228%22 viewBox=%220 0 28 28%22%3E%3Cpath d=%22M3 25V14A11 11 0 0 1 25 14A11 11 0 0 1 14 25z%22 fill=%22' + encodeURIComponent(CURSOR_FILL) + '%22 stroke=%22' + encodeURIComponent(SCALE['pin-ink']) + '%22 stroke-width=%222%22/%3E%3C/svg%3E") 3 25,crosshair!important}html.pw-calm *{cursor:revert!important}::highlight(pw-quote){background-color:' + TOKENS.light.halo + '}html.pw-aim ::selection{background-color:' + TOKENS.light.halo + ';color:inherit}' + OPTS.tagName + '::backdrop,' + OPTS.tagName + '-editor::backdrop{display:none!important}@media print{' + OPTS.tagName + ',' + OPTS.tagName + '-editor{display:none!important}::highlight(pw-quote){background-color:transparent}}';
+  adopt(document, sheetOf(pageText), pageText);
   const setAiming = on => {
     if (on && READ_ONLY) { warn('You are reading only.'); return; }
     W.placing = on;
@@ -2484,10 +2525,11 @@ aside.fail .listing{display:none}
     if (inField(evt)) return;
     if (isBack(evt)) {
       if (W.moving != null) { halt(evt); const id = stopMove(), e = pinMap.get(id); announce('Note not moved'); if (e && e.btn.isConnected) quietFocus(e.btn); }
-      else if (W.draft) { dropDraft(); }
-      else if (bub && bub.mode === 'peek' && !bub.closing) dropPeek();
-      else if (W.openId) shutThread();
-      else if (W.placing) setAiming(false);
+      /* a level of ours is backed out of, and that is all the key does: not also the page's own dialog or menu */
+      else if (W.draft) { halt(evt); dropDraft(); }
+      else if (bub && bub.mode === 'peek' && !bub.closing) { halt(evt); dropPeek(); }
+      else if (W.openId) { halt(evt); shutThread(); }
+      else if (W.placing) { halt(evt); setAiming(false); }
       /* the panel is the last level, and only when the key is ours to take: focus is in the tool or on nothing. With focus on
          one of the host page's own controls the key belongs to the page (its dialog, its menu). */
       else if (W.sideOpen && (ROOT.activeElement || !document.activeElement || document.activeElement === document.body || document.activeElement === document.documentElement)) {
@@ -2796,6 +2838,11 @@ aside.fail .listing{display:none}
   addEventListener('crittable:close-panel', fromPage(shutPanel));
   addEventListener('crittable:toggle-panel', fromPage(() => { if (W.sideOpen) shutPanel(); else toggleSide(true); }));
   let hostPad = null;
+  /* PRINT: a printed page is the page. The tool's elements are not printed (the stylesheet in <head>), quoted words are
+     not tinted, and the room the panel takes is given back for the print, then taken again. */
+  let printing = false;
+  addEventListener('beforeprint', () => { printing = true; seatSide(false); });
+  addEventListener('afterprint', () => { printing = false; seatSide(false); });
   const seatSide = glide => {
     panel.classList.toggle('left', W.side === 'left'); panel.classList.toggle('right', W.side !== 'left');
     panel.classList.toggle('shut', !W.sideOpen);
@@ -2804,7 +2851,7 @@ aside.fail .listing{display:none}
     if (!hostPad) hostPad = { Left: rootEl.style.paddingLeft, Right: rootEl.style.paddingRight };
     rootEl.style.paddingLeft = hostPad.Left; rootEl.style.paddingRight = hostPad.Right;
     /* on a phone the panel covers the page: padding it aside would leave a sliver of page nobody can use */
-    const taken = W.sideOpen && !sheetMode() ? PANEL_W : 0;
+    const taken = W.sideOpen && !sheetMode() && !printing ? PANEL_W : 0;
     if (taken) rootEl.style['padding' + (W.side === 'left' ? 'Left' : 'Right')] = taken + 'px';
     /* Padding moves what is in the page's flow. A fixed element, or one sized in vw, is measured against the window and
        never sees it, so the page is also told how much room the panel takes on each side (0px when it takes none), and a
@@ -3274,7 +3321,7 @@ aside.fail .listing{display:none}
         banner: bannerEl
       };
       try { OPTS.stateSheet({ parts, build, icon, badge, colourOf, lettersOf, TOKENS, SCALE, GLOSSARY_SKIN: SKIN, mount: (el, theme) => {
-        const root = el.attachShadow({ mode: 'open' }); root.append(build('style', { text: SKIN }));
+        const root = el.attachShadow({ mode: 'open' }); adopt(root, skinSheet, SKIN);
         if (theme) el.dataset.theme = theme; return root; } }); } catch (e) { if (window.console) console.warn(e); }
     }
   })();

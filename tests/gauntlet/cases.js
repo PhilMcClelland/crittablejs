@@ -433,6 +433,85 @@ add('layers/zoomed-body', 'body { zoom: 1.5 }: every pin on its spot, at rest an
   await t.page.mouse.move(640, 400); await t.page.mouse.wheel(0, 1500); await t.wait(800);
   await allOnSpot(t, 'scrolled', ODD); await sameExtent(t, 'scrolled');
 });
+for (const [mode, css] of [['htmlzoom', 'html { zoom: 1.25 }'], ['wrapzoom', 'a wrapper with { zoom: 1.5 }']])
+  add('layers/zoomed-' + mode.replace('zoom', ''), css + ': every pin on its spot, at rest and scrolled, and no added scroll', async t => {
+    await t.go(F + 'layers/odd.html?mode=' + mode, { boot: 2500 }); await t.wait(800);
+    await allOnSpot(t, 'at rest', ODD); await sameExtent(t, 'at rest');
+    await t.page.mouse.move(640, 400); await t.page.mouse.wheel(0, 1500); await t.wait(800);
+    await allOnSpot(t, 'scrolled', ODD); await sameExtent(t, 'scrolled');
+  });
+/* transform, filter, contain and their kin on <html> or <body> make it hold fixed children to its own box, so whatever the
+   tool fixes to the window would scroll away with the page */
+const onScreen = (t, msg, open = false) => t.page.evaluate(() => { const r = document.querySelector('pin-note-board').shadowRoot; const R = s => { const e = r.querySelector(s); return e && e.getBoundingClientRect(); };
+  const d = R('.dock'), a = R('aside'); return { dock: d && [Math.round(d.top), Math.round(d.bottom)], aside: a && [Math.round(a.top), Math.round(a.bottom)], vh: innerHeight }; })
+  .then(r => { t.check(r.dock && r.dock[0] >= 0 && r.dock[1] <= r.vh, msg + ': the launcher is off the screen ' + JSON.stringify(r)); if (open) t.check(r.aside && r.aside[0] >= -1 && r.aside[0] < r.vh, msg + ': the panel is off the screen ' + JSON.stringify(r)); });
+for (const [name, on, prop] of [['html-transform', 'html', 'transform:translateZ(0)'], ['html-contain', 'html', 'contain:paint'], ['html-will-change', 'html', 'will-change:transform'],
+  ['body-transform', 'body', 'transform:translateZ(0)'], ['body-filter', 'body', 'filter:blur(0)'], ['body-backdrop', 'body', 'backdrop-filter:blur(1px)'], ['body-contain', 'body', 'contain:paint'], ['body-will-change', 'body', 'will-change:transform']])
+  add('layers/trap-' + name, on + ' { ' + prop + ' }: the launcher, the panel and every pin stay where they belong when the page scrolls, and the page gains no scroll', async t => {
+    await t.go(F + 'layers/odd.html?mode=trap&trap=' + on + '&prop=' + encodeURIComponent(prop), { boot: 2500 }); await t.wait(800);
+    await onScreen(t, 'at rest'); await allOnSpot(t, 'at rest', ODD);
+    /* a page's own ::backdrop rule (written for its dialogs) must not dim the page or take its clicks through ours */
+    await t.page.addStyleTag({ content: '::backdrop{background:rgba(255,0,0,.4)}' }); await t.wait(100);
+    { const png = await t.page.screenshot({ clip: { x: 1000, y: 300, width: 1, height: 1 } });
+      const c = await t.page.evaluate(async b64 => { const i = new Image(); i.src = 'data:image/png;base64,' + b64; await i.decode(); const x = document.createElement('canvas').getContext('2d'); x.drawImage(i, 0, 0); return [...x.getImageData(0, 0, 1, 1).data]; }, png.toString('base64'));
+      t.check(!(c[0] > 200 && c[1] < 190 && c[2] < 190), 'the page is tinted by its own ::backdrop rule, drawn under the tool: rgb ' + c.slice(0, 3)); }
+    await t.page.mouse.move(640, 400); await t.page.mouse.wheel(0, 1500); await t.wait(800);
+    await onScreen(t, 'scrolled'); await allOnSpot(t, 'scrolled', ODD); await sameExtent(t, 'scrolled');
+    await t.page.locator('pin-note-board .dock button').first().click(); await t.wait(500);
+    await onScreen(t, 'scrolled, panel open', true);
+    if (name !== 'body-transform' && name !== 'html-contain') return;
+    /* a note written on such a page: the box it is written in sits on the window too, and the new pin on its element */
+    await t.panel(false); const n = await t.place('blk-14'); await t.on(n, 'just placed');
+    /* then scrolled, with its element kept on the screen (centred first, so the wheel cannot carry it out of view) */
+    await t.page.evaluate(() => document.querySelector('[data-g="blk-14"]').scrollIntoView({ block: 'center' })); await t.wait(300);
+    await t.page.mouse.wheel(0, 150); await t.wait(600); await t.on(n, 'scrolled after');
+  });
+add('layers/print', 'printing the page prints the page: no pin, no panel, no launcher, and the room the open panel takes is given back', async t => {
+  await t.go(F + 'layers/many.html', { boot: 2500 }); await t.wait(600);
+  const own = await t.page.evaluate(() => getComputedStyle(document.documentElement).paddingRight);
+  await t.page.locator('pin-note-board .dock button').first().click(); await t.wait(600);
+  const open = await t.page.evaluate(() => getComputedStyle(document.documentElement).paddingRight);
+  t.check(open !== own, 'the open panel takes no room on screen (' + open + '), so this case checks nothing');
+  const shown = () => t.page.evaluate(() => [...document.querySelectorAll('pin-note-board, pin-note-board-editor')].filter(h => getComputedStyle(h).display !== 'none').length);
+  await t.page.emulateMedia({ media: 'print' }); await t.wait(200);
+  t.check(await shown() === 0, 'with print media the tool is still drawn');
+  await t.page.emulateMedia({ media: 'screen' }); await t.wait(200);
+  t.check(await shown() > 0, 'back on screen the tool is gone');
+  if (t.page.context().browser().browserType().name() === 'chromium') {
+    /* a real print: what the page looks like while it prints, read in the page's own beforeprint, which runs after ours */
+    await t.page.evaluate(() => addEventListener('beforeprint', () => { window.__printPad = getComputedStyle(document.documentElement).paddingRight; }));
+    await t.page.pdf({ format: 'A4' });
+    const pad = await t.page.evaluate(() => window.__printPad);
+    t.check(pad === own, 'while printing the page still makes room for the panel: padding ' + pad + ', the page\'s own ' + own);
+    t.check(await t.page.evaluate(() => getComputedStyle(document.documentElement).paddingRight) === open, 'after printing the panel does not take its room back');
+  }
+});
+add('layers/one-yellow', 'one yellow: the mark, the pins and the add button at rest, hovered and pressed share one fill in light and dark, and hover and pressed still show', async t => {
+  for (const scheme of ['light', 'dark']) {
+    await t.page.emulateMedia({ colorScheme: scheme });
+    await t.go(F + 'layers/many.html', { boot: 2500 }); await t.wait(500);
+    await t.panel(true);
+    const look = () => t.page.evaluate(() => { const r = document.querySelector('pin-note-board').shadowRoot, cs = s => { const e = r.querySelector(s); return e && getComputedStyle(e); };
+      const add = cs('.tools .add'), pin = [...r.querySelectorAll('.pin')].find(p => getComputedStyle(p).visibility === 'visible');
+      return { brand: cs('.brand').backgroundColor, add: add.backgroundColor, addRing: add.boxShadow, pin: pin && getComputedStyle(pin).backgroundColor }; });
+    const rest = await look();
+    const ab = await t.page.locator('pin-note-board .tools .add').boundingBox();
+    await t.page.mouse.move(ab.x + ab.width / 2, ab.y + ab.height / 2); await t.wait(300);
+    const hover = await look();
+    await t.page.mouse.click(ab.x + ab.width / 2, ab.y + ab.height / 2); await t.wait(300);
+    const pressed = await t.page.evaluate(() => document.querySelector('pin-note-board').shadowRoot.querySelector('.tools .add').getAttribute('aria-pressed'));
+    const on = await look();
+    await t.page.mouse.move(5, 5); await t.wait(300);
+    const onRest = await look();
+    const fills = { brand: rest.brand, pin: rest.pin, addRest: rest.add, addHover: hover.add, addPressed: on.add, addPressedRest: onRest.add };
+    t.check(new Set(Object.values(fills)).size === 1, scheme + ': more than one yellow ' + JSON.stringify(fills));
+    t.check(pressed === 'true', scheme + ': the add button did not press');
+    t.check(hover.addRing !== rest.addRing, scheme + ': hovering the add button shows nothing');
+    t.check(onRest.addRing !== rest.addRing, scheme + ': the pressed add button looks the same as at rest');
+    await t.page.keyboard.press('Escape'); await t.wait(200);
+  }
+  await t.page.emulateMedia({ colorScheme: 'light' });
+});
 add('layers/rtl-page', 'dir=rtl, a page that scrolls sideways to the left: every pin on its spot, scrolled both ways, and no added scroll', async t => {
   await t.go(F + 'layers/odd.html?mode=rtl', { boot: 2500 }); await t.wait(800);
   await allOnSpot(t, 'at rest', ODD); await sameExtent(t, 'at rest');
@@ -523,6 +602,43 @@ add('top-layer/dialog-scroll', 'a note inside a showModal() dialog: the pin is v
   const n = await t.place('dialog-deep');
   await t.on(n, 'just placed', { onTop: true });
   await t.page.evaluate(() => { document.querySelector('.dlg-body').scrollTop -= 60; }); await t.wait(300); await t.on(n, 'dialog scrolled', { onTop: true });
+});
+add('top-layer/escape-one-level', 'Escape on a note open inside a modal dialog shuts the note, and only the note: the dialog stays open', async t => {
+  await t.go(F + 'top-layer/'); await t.click('open-dialog'); await t.into('dialog-deep');
+  await t.page.keyboard.press('c'); await t.wait(700);
+  const b = await t.box('dialog-deep'); await t.page.mouse.click(b.x + b.width * 0.3, b.y + b.height / 2); await t.wait(500);
+  await t.page.keyboard.type('one level'); await t.page.keyboard.press('Enter'); await t.wait(800);
+  await t.page.mouse.move(2, 2); await t.wait(400);
+  const state = () => t.page.evaluate(() => { const r = document.querySelector('pin-note-board').shadowRoot;
+    return { dialog: !!document.querySelector('dialog:modal'), card: !!r.querySelector('.card'), aim: document.documentElement.classList.contains('pw-aim'), list: r.querySelector('.dock button').getAttribute('aria-expanded') === 'true' }; });
+  /* each Escape backs out of one level of the tool (a preview, the note, adding mode, the list) while the dialog stays open */
+  let s = await state(); t.check(s.dialog, 'the dialog shut while the note was written'); t.check(s.card || s.aim || s.list, 'nothing of the tool is open to back out of: ' + JSON.stringify(s));
+  for (let i = 0; i < 5 && (s.card || s.aim || s.list); i++) {
+    await t.page.keyboard.press('Escape'); await t.wait(400);
+    const was = s; s = await state();
+    t.check(s.dialog, 'Escape backed out of the tool (' + JSON.stringify(was) + ') and also shut the page\'s dialog');
+  }
+  t.check(!s.card && !s.aim && !s.list, 'Escape never backed out of the tool: ' + JSON.stringify(s));
+  /* with nothing of ours open the key is the page's */
+  await t.page.keyboard.press('Escape'); await t.wait(400);
+  t.check(!(await state()).dialog, 'with nothing of the tool open, Escape no longer shuts the page\'s dialog');
+});
+add('csp/strict', 'a page whose policy allows styles only from its own files (no hash for ours): the tool draws itself styled, with no violation of its own', async t => {
+  await t.go(F + 'csp/', { boot: 2500 }); await t.wait(600);
+  const styled = () => t.page.evaluate(() => { const r = document.querySelector('pin-note-board').shadowRoot, d = r.querySelector('.dock'), b = d && d.querySelector('button');
+    const db = b && b.getBoundingClientRect(); return { dockPos: d && getComputedStyle(d).position, btn: db && [Math.round(db.width), Math.round(db.height)], pins: [...r.querySelectorAll('.pin')].filter(p => getComputedStyle(p).visibility === 'visible').length }; });
+  const s0 = await styled();
+  t.check(s0.dockPos === 'fixed' && s0.btn && s0.btn[0] >= 24 && s0.btn[0] <= 80 && s0.btn[1] >= 24 && s0.btn[1] <= 80, 'the launcher is not styled: ' + JSON.stringify(s0));
+  t.check(s0.pins === 6, 'the page\'s 6 pins are not all drawn: ' + s0.pins);
+  await allOnSpot(t, 'at rest', 'gauntlet-csp.threads', 6);
+  /* placing mode: the cursor comes from the tool's one stylesheet on the page */
+  await t.page.keyboard.press('c'); await t.wait(500);
+  const cur = await t.page.evaluate(() => getComputedStyle(document.getElementById('p-3')).cursor);
+  t.check(/url\(/.test(cur), 'while placing, the page has no pin cursor: ' + cur);
+  await t.page.keyboard.press('Escape'); await t.page.keyboard.press('Escape'); await t.wait(400);
+  const n = await t.place('p-4'); await t.on(n, 'just placed');
+  const mine = await t.page.evaluate(() => window.__violations.filter(v => !/kit\.js/.test(v.source)));
+  t.check(!mine.length, 'the tool broke the page\'s policy: ' + JSON.stringify(mine).slice(0, 300));
 });
 add('top-layer/popover', 'a note inside a popover is visible above it', async t => {
   await t.go(F + 'top-layer/'); await t.click('open-popover'); const n = await t.place('popover'); await t.on(n, '', { onTop: true });

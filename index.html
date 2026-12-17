@@ -48,7 +48,7 @@ h1 .q{background:var(--cm-accent);color:var(--cm-pin-ink);padding:0 .06em;margin
 .snippet{margin-top:clamp(2rem,5vw,3rem);width:fit-content;max-width:100%;display:flex;align-items:stretch;border:1px solid var(--cm-control-edge);border-radius:var(--cm-r-md);background:var(--cm-base);overflow:hidden}
 .snippet code{flex:1;min-width:0;padding:.8rem 1rem;font:.92rem/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--cm-text);overflow-wrap:anywhere}
 .snippet button{flex:none;border:0;border-left:1px solid var(--cm-control-edge);padding:0 1rem;min-width:8rem;background:var(--cm-accent);color:var(--cm-on-accent);font:inherit;font-size:.95rem;font-weight:var(--cm-fw-strong);cursor:pointer;transition:background-color var(--cm-fast) var(--cm-ease)}
-.snippet button:hover{background:var(--cm-accent-deep)}
+.snippet button:hover{box-shadow:inset 0 0 0 1px var(--cm-pin-ink)}
 /* on a phone the button takes its own row under the line, so the line has the full width; the address breaks only after a slash */
 @media (max-width:30rem){.snippet{width:100%;flex-direction:column}.snippet code{overflow-wrap:normal}.snippet button{border-left:0;border-top:1px solid var(--cm-control-edge);padding:.75rem 1rem}}
 

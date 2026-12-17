@@ -347,6 +347,18 @@
         "Leave a note on the tallest SVG bar, narrow the window: it stays on the bar.",
         "Leave notes on the canvas and the image, reload: both on their spots."
       ]
+    },
+    {
+      "id": "csp",
+      "group": "reach",
+      "title": "A strict content security policy",
+      "path": "/tests/gauntlet/fixtures/csp/",
+      "why": "The page allows styles only from its own files: no inline <style>, no style attribute and no hash for the tool's. The tool must still be styled and add no violation.",
+      "steps": [
+        "Open the page: the launcher and six pins are drawn as on any page.",
+        "Open the browser console: no Content Security Policy error from the tool.",
+        "Press the add key and leave a note: the note box and the new pin are styled."
+      ]
     }
   ]
 }

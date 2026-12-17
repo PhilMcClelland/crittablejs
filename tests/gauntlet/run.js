@@ -119,7 +119,7 @@ const harness = (page, base) => {
   t.threads = () => page.evaluate(() => (window.__gauntlet ? window.__gauntlet.threads() : []));
   t.pin = async note => page.evaluate(n => {
     const h = document.querySelector('pin-note-board'); if (!h || !h.shadowRoot) return null;
-    /* pins live in the tool's root, in the page layer, or in a scroll box's layer (pin-note-board-layer), maybe inside the page's own shadow roots */
+    /* pins live in the tool's root (the page layer is part of it), maybe inside the page's own shadow roots */
     const ourPins = (r = document, o = []) => { for (const e of r.querySelectorAll('*')) if (e.shadowRoot) { if (/^pin-note-board(-layer)?$/.test(e.localName)) o.push(...e.shadowRoot.querySelectorAll('.pin:not(.draft)')); else ourPins(e.shadowRoot, o); } return o; };
     const el = ourPins().find(e => new RegExp('^Note ' + n + ' by').test(e.getAttribute('aria-label') || ''));
     if (!el) return { visible: false, present: false };

@@ -66,6 +66,7 @@ BOOLS.forEach(b => Object.defineProperty(Element.prototype, b, {
 class Shadow {
   constructor(host) { this.host = host; this.children = []; this.parentNode = null; this.ownerDocument = host.ownerDocument; this.activeElement = null; }
   append(...kids) { Element.prototype.append.apply(this, kids); }
+  insertBefore(n, ref) { Element.prototype.insertBefore.call(this, n, ref); }
   contains(n) { return Element.prototype.contains.call(this, n); }
   querySelectorAll(sel) { return queryAll(this, sel); }
   querySelector(sel) { return queryAll(this, sel)[0] || null; }
@@ -163,15 +164,7 @@ async function boot(backend, opts, user = { id: 'me', name: 'Tester' }, kept = {
   vm.runInThisContext(SRC, { filename: 'pinwall.js' });
   await settle();
   const host = document.body.children.find(c => c.localName === 'pin-note-board');
-  /* pins at rest, and the wash, live in the page layer (pin-note-board-layer, see "layers" in pinwall.js); the rest in the
-     tool's own root. The tests ask one root for all of it. */
-  const own = host.shadowRoot, layers = () => walk(document).filter(e => e.localName === 'pin-note-board-layer' && e.shadowRoot).map(e => e.shadowRoot);
-  const root = new Proxy(own, { get(t, k) {
-    if (k === 'querySelectorAll') return sel => [own, ...layers()].flatMap(r => r.querySelectorAll(sel));
-    if (k === 'querySelector') return sel => { for (const r of [own, ...layers()]) { const hit = r.querySelector(sel); if (hit) return hit; } return null; };
-    const v = Reflect.get(t, k, t); return typeof v === 'function' ? v.bind(t) : v;
-  } });
-  return { root, target, host };
+  return { root: host.shadowRoot, target, host };
 }
 const memoryBackend = (seed, hooks = {}) => {
   const rows = JSON.parse(JSON.stringify(seed || []));

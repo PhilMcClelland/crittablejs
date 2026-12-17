@@ -260,12 +260,13 @@ add('sticky-fixed/scroll-stage', 'scroll-driven stage: a note on scene 3 hides a
 const pinHome = (t, n) => t.page.evaluate(n => {
   const find = (r, o = []) => { for (const e of r.querySelectorAll('*')) if (e.shadowRoot) { if (/^pin-note-board(-layer)?$/.test(e.localName)) o.push(...e.shadowRoot.querySelectorAll('.pin:not(.draft)')); else find(e.shadowRoot, o); } return o; };
   const p = find(document).find(e => new RegExp('^Note ' + n + ' by').test(e.getAttribute('aria-label') || '')); if (!p) return null;
-  const h = p.getRootNode().host; return { tag: h.localName, inBox: h.parentNode && h.parentNode.dataset ? h.parentNode.dataset.g || null : null };
+  /* the page layer is the tool's own element: a pin held to the page has .inpage, any other is fixed to the window */
+  const h = p.getRootNode().host; return { tag: h.localName, home: p.classList.contains('inpage') ? 'page' : 'window' };
 }, n.n);
 const sideways = t => t.page.evaluate(() => [document.documentElement.scrollWidth, ...[...document.querySelectorAll('.box')].map(b => b.scrollWidth)]);
 add('layers/positioned-box', 'a pin in a positioned scroll box stays on the window (nothing of ours goes inside the page\'s elements), moves with its row and hides when the row leaves the box', async t => {
   await t.go(F + 'layers/'); const n = await t.place('prow'); await t.wait(300);
-  const h = await pinHome(t, n); t.check(h && h.tag === 'pin-note-board', 'expected the pin on the window, it is in ' + JSON.stringify(h));
+  const h = await pinHome(t, n); t.check(h && h.home === 'window', 'expected the pin on the window, it is in ' + JSON.stringify(h));
   await t.scrollEl('pbox', 60); await t.on(n, 'box scrolled a little', { onTop: true });
   await t.scrollEl('pbox', 'max'); await t.off(n, 'row scrolled out of the box');
   await t.scrollEl('pbox', 0); await t.on(n, 'box scrolled back');
@@ -276,13 +277,13 @@ add('layers/raised-row', 'a pin in a positioned box is drawn over a row raised w
 });
 add('layers/plain-box', 'a pin in a scroll box that is not positioned stays on the window and still follows its row', async t => {
   await t.go(F + 'layers/'); const n = await t.place('urow'); await t.wait(300);
-  const h = await pinHome(t, n); t.check(h && h.tag === 'pin-note-board', 'expected the pin on the window, it is in ' + JSON.stringify(h));
+  const h = await pinHome(t, n); t.check(h && h.home === 'window', 'expected the pin on the window, it is in ' + JSON.stringify(h));
   await t.scrollEl('ubox', 40); await t.on(n, 'box scrolled');
 });
 add('layers/sticky-target', 'a pin on a sticky header stays on it while the page scrolls', async t => {
   await t.go(F + 'layers/'); const n = await t.place('sticky-target');
   for (const y of [300, 900]) { await t.scrollWin(y); await t.on(n, 'at scroll ' + y); }
-  const h = await pinHome(t, n); t.check(h && h.tag === 'pin-note-board', 'expected the pin on the window, it is in ' + JSON.stringify(h));
+  const h = await pinHome(t, n); t.check(h && h.home === 'window', 'expected the pin on the window, it is in ' + JSON.stringify(h));
 });
 add('layers/rebuilt-box', 'a box rebuilt every 1.5s (as a framework re-render does): the pin finds its row again', async t => {
   await t.go(F + 'layers/'); const n = await t.place('rrow'); await t.wait(3600);
@@ -297,13 +298,13 @@ add('layers/click-stays-ours', 'a click on a pin in a scroll box opens its note 
 add('layers/rounded-card', 'a positioned card with overflow hidden (rounded corners) clips but does not scroll: its pin is on the page layer and the card is untouched', async t => {
   await t.go(F + 'layers/'); const tall = async () => t.page.evaluate(() => [document.querySelector('[data-g="rcard"]').offsetHeight, document.querySelector('[data-g="rcard"]').childElementCount]);
   const before = await tall(); const n = await t.place('rcard-text', { fx: 0.98, fy: 0.2 }); await t.wait(300);
-  const h = await pinHome(t, n); t.check(h && h.tag === 'pin-note-board-layer' && !h.inBox, 'expected the page layer, the pin is in ' + JSON.stringify(h));
+  const h = await pinHome(t, n); t.check(h && h.home === 'page', 'expected the page layer, the pin is in ' + JSON.stringify(h));
   t.check(JSON.stringify(await tall()) === JSON.stringify(before), 'the card changed: ' + JSON.stringify(before) + ' -> ' + JSON.stringify(await tall()));
   await t.on(n, 'on the card', { onTop: true });
 });
 add('layers/hidden-x-page', 'on a page with html, body { overflow-x: hidden } pins are on the page layer and scroll with it', async t => {
   await t.go(F + 'layers/hidden-x.html'); await t.into('para'); const n = await t.place('para'); await t.wait(300);
-  const h = await pinHome(t, n); t.check(h && h.tag === 'pin-note-board-layer' && !h.inBox, 'expected the page layer, the pin is in ' + JSON.stringify(h));
+  const h = await pinHome(t, n); t.check(h && h.home === 'page', 'expected the page layer, the pin is in ' + JSON.stringify(h));
   await t.page.evaluate(() => scrollBy(0, 120)); await t.wait(300); await t.on(n, 'page scrolled', { onTop: true });
 });
 add('layers/box-grows', 'rows added above a pin in a scroll box: the pin is still drawn on its row', async t => {
@@ -322,7 +323,7 @@ add('layers/carousel-comes-back', 'a carousel with overflow hidden that went bac
   await t.go(F + 'layers/'); await t.into('hcar'); await t.scrollEl('hcar', null, 840); await t.scrollEl('hcar', null, 0);
   const n = await t.place('hslide0', { fx: 0.85 }); await t.wait(300);
   await t.page.evaluate(() => { const d = document.createElement('p'); d.textContent = 'something new elsewhere'; document.querySelector('[data-g="elsewhere"]').appendChild(d); }); await t.wait(500);
-  { const h = await pinHome(t, n); t.check(h && h.tag === 'pin-note-board', 'after a change elsewhere the carousel\'s pin went back to the page layer: ' + JSON.stringify(h)); }
+  { const h = await pinHome(t, n); t.check(h && h.home === 'window', 'after a change elsewhere the carousel\'s pin went back to the page layer: ' + JSON.stringify(h)); }
   await t.scrollEl('hcar', null, 120); await t.wait(300); await t.on(n, 'slide 0 part way out', { onTop: true });
   await t.scrollEl('hcar', null, 0); await t.wait(300); await t.on(n, 'back on slide 0', { onTop: true });
 });
@@ -342,7 +343,7 @@ add('layers/page-untouched', 'with pins in every kind of box, nothing of ours is
    (the pin's own shape), within 1px. Pins are known by number, and a note's number is its place by time */
 const allOnSpot = (t, msg) => t.page.evaluate(() => {
   const list = JSON.parse(localStorage.getItem('gauntlet-layers-many.threads') || '[]').sort((a, b) => a.created - b.created);
-  const roots = [...document.querySelectorAll('pin-note-board, pin-note-board-layer')].map(e => e.shadowRoot);
+  const roots = [...document.querySelectorAll('pin-note-board')].map(e => e.shadowRoot);
   const out = [];
   for (const r of roots) for (const p of r.querySelectorAll('.pin:not(.draft)')) {
     if (getComputedStyle(p).visibility !== 'visible') continue;
@@ -369,6 +370,27 @@ add('layers/every-pin-on-its-spot', '230 notes (page blocks, two scroll boxes, a
   await t.page.evaluate(() => { document.getElementById('pbox').scrollTop = 150; document.getElementById('ubox').scrollTop = 90; }); await t.wait(600);
   await allOnSpot(t, 'after both boxes scrolled');
   await t.resize(900, 700); await t.wait(600); await allOnSpot(t, 'after a resize');
+});
+/* the page's footprint is main's: one element of ours in the page, the last child of <body>, so every page element keeps
+   its place among its siblings (:last-child, :nth-child, a + b match as before) */
+const footprint = (t, msg) => t.page.evaluate(() => {
+  const ours = [...document.querySelectorAll('*')].filter(e => /^pin-note-board/.test(e.localName));
+  return { ours: ours.map(e => e.localName + ' in ' + e.parentNode.localName), last: document.body.lastElementChild.localName, isLast: ours.length === 1 && ours[0] === document.body.lastElementChild };
+}).then(f => t.check(f.isLast && f.last === 'pin-note-board', msg + ': the page holds ' + JSON.stringify(f.ours) + ', last child of body is ' + f.last));
+add('layers/footprint-is-main', 'with pins on the page, in boxes, on a sticky header and a note open, the page holds one element of ours, the last child of body', async t => {
+  await t.go(F + 'layers/'); await footprint(t, 'at load');
+  for (const g of ['prow', 'urow', 'rcard-text', 'sticky-target']) await t.place(g);
+  await t.scrollWin(400); await footprint(t, 'with four pins, scrolled');
+  const n = await t.place('wide'); await t.wait(300); await footprint(t, 'with a note open');
+  await t.go(F + 'layers/many.html', { boot: 2500 }); await footprint(t, 'with 230 notes');
+});
+add('layers/body-moved', 'a page whose body is positioned and has margins: every pin on its spot, and the panel and launcher still keep to the window', async t => {
+  await t.go(F + 'layers/many.html?body=moved', { boot: 2500 }); await t.wait(800);
+  await allOnSpot(t, 'at rest');
+  await t.page.mouse.move(640, 400); await t.page.mouse.wheel(0, 1500); await t.wait(800); await allOnSpot(t, 'after a 1500px wheel');
+  await t.panel(true); await t.wait(400);
+  const r = await t.page.evaluate(() => { const a = document.querySelector('pin-note-board').shadowRoot.querySelector('aside'); const b = a.getBoundingClientRect(); return [Math.round(b.top), Math.round(b.bottom), innerHeight]; });
+  t.check(r[0] === 0 && r[1] === r[2], 'the panel left the window: top ' + r[0] + ', bottom ' + r[1] + ' of ' + r[2]);
 });
 add('layers/no-sideways-scroll', 'a pin near the right edge of the page or of a box never makes either scroll sideways', async t => {
   await t.go(F + 'layers/'); const before = await sideways(t);

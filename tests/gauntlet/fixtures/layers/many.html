@@ -3,6 +3,8 @@
 <style>.wrap{max-width:900px;margin:0 auto;padding:20px}.blk{padding:14px 16px;margin:10px 0;background:#f6f6f6;border-radius:8px;min-height:40px}
 .box{height:240px;overflow:auto;border:1px solid #bbb;margin:16px 0}.box.positioned{position:relative}.box .blk{margin:8px}
 header{position:sticky;top:0;background:#fff;z-index:3;padding:10px 20px;border-bottom:1px solid #ddd}</style>
+<script>/* ?body=moved: a body positioned, with margins, so the page's origin is not the window's */
+if (/body=moved/.test(location.search)) document.write('<style>body{position:relative;margin:40px 30px 0 60px}</style>');</script>
 <script>
 /* 230 notes made before the tool loads: 200 on blocks down the page, 14 in a positioned scroll box, 14 in a plain one, and
    2 on the sticky header. Each has its own time, so its number is its place in this list */

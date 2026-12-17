@@ -624,6 +624,9 @@ b,strong,h2,h3{font-weight:var(--cm-fw-strong)}
   border-radius:50% 50% 50% var(--cm-r-tip);border:1.5px solid var(--cm-pin-ink);background:var(--cm-accent);color:var(--cm-pin-ink);font-size:16px;
   box-shadow:0 0 0 1px var(--cm-pin-ring),var(--cm-pin-drop);
   transition:translate var(--cm-fast) var(--cm-ease),opacity var(--cm-fast) var(--cm-ease),background-color var(--cm-fast) var(--cm-ease),box-shadow var(--cm-fast) var(--cm-ease)}
+.plane{position:absolute;left:0;top:0;width:0;height:0;overflow:clip;pointer-events:none}
+.plane>.pin.inpage{position:absolute}
+.frame{position:fixed;inset:0;visibility:hidden;pointer-events:none}
 .pin .face{width:calc(var(--pin-d) - 9px);height:calc(var(--pin-d) - 9px);pointer-events:none;background:var(--av);color:var(--av-ink)}
 .pin:hover,.pin.is-hover,.pin.hot{translate:0 -2px}
 .pin.hot{box-shadow:0 0 0 3px var(--cm-accent),0 0 0 4.5px var(--cm-pin-ink)}
@@ -994,9 +997,15 @@ aside.fail .listing{display:none}
     calm: 400, retry: 250, arrive: 500,
     copied: 2000       // "Link copied" stays this long before the item reads as it did
   };
+  /* The tool's element is fixed over the window, except the main one while it is in the page's <body>: then it is the page
+     layer (see "layers" below), an empty box at the page's origin that scrolls with the page and carries the pins on it.
+     What the tool draws over the window is fixed inside it, and fixed things keep to the window whatever box holds them,
+     unless that box is transformed: the host never is, and inside a dialog it goes back to being fixed over the window. */
+  const HOST_FIXED = 'all:initial;position:fixed;inset:0;pointer-events:none;z-index:2147483000';
+  const HOST_PAGE = 'all:initial;position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;z-index:2147483000';
   const makeHost = (parent, tag) => {
     const host = document.createElement(String(tag));
-    host.style.cssText = 'all:initial;position:fixed;inset:0;pointer-events:none;z-index:2147483000';
+    host.style.cssText = HOST_FIXED;
     host.dataset.version = VERSION;   // so anyone can see which version a page is running
     const root = host.attachShadow({ mode: 'open' });
     root.append(build('style', { text: SKIN }));
@@ -1019,7 +1028,7 @@ aside.fail .listing{display:none}
       /* a composer's host goes for good when the note is sent or dropped; the main host can be out of the page for a
          moment while it moves between the page and a dialog, and must keep being told */
       if (!h.isConnected) { if (h !== host && h.localName.endsWith('-editor')) hostsSeen.delete(h); continue; }
-      const r = h.getBoundingClientRect();
+      const r = (h.__frame || h).getBoundingClientRect();   // the main host's own box is empty while it is the page layer
       const covered = Math.max(0, Math.round(r.bottom - shown)), seen = Math.round(Math.min(vv.height, shown - Math.max(r.top, vv.offsetTop)));
       h.style.setProperty('--cm-kb', covered + 'px'); h.style.setProperty('--cm-seen', Math.max(0, seen) + 'px');
     }
@@ -1033,17 +1042,23 @@ aside.fail .listing{display:none}
     /* fade the colours across (see .theming); the class is on each thing we have drawn, and only for the length of the fade */
     const drawn = [];
     for (const shell of [primary].concat(composer ? [composer] : [])) { for (const n of shell.root.children) if (n.localName !== 'style') { n.classList.add('theming'); drawn.push(n); } paintTheme(shell.host); }
-    for (const L of allLayers) paintTheme(L.el);
     setTimeout(() => drawn.forEach(n => n.classList.remove('theming')), TIME.medium + TIME.settle);
   };
   const token = name => getComputedStyle(primary.host).getPropertyValue('--cm-' + name).trim();
-  /* our elements in the page: the tool, the composer, and the layers that carry pins (see "layers" below) */
-  const LAYER_TAG = OPTS.tagName + '-layer';
-  const ourTag = n => n.localName === OPTS.tagName || n.localName === OPTS.tagName + '-editor' || n.localName === LAYER_TAG;
-  const allLayers = new Set();
+  /* our elements in the page: the tool and the composer */
+  const ourTag = n => n.localName === OPTS.tagName || n.localName === OPTS.tagName + '-editor';
   let rehomeWash = null, shake = () => {};   // set once the wash and the layers exist
   const primary = makeHost(document.body, OPTS.tagName);
   const ROOT = primary.root;
+  /* the window's box, for what has to be measured against it (see sheetRoom) */
+  primary.host.__frame = build('div', { class: 'frame', 'aria-hidden': 'true' }); ROOT.append(primary.host.__frame);
+  /* every pin, and the wash: first after the styles in the tool's tree. The plane is a box at the page's origin, cut to the
+     page's size; a pin held to the page sits in it, one fixed to the window ignores it (see housePin). It makes no stacking
+     context, so a pin stacks against the rest of the tool by its own z-index, as it always has */
+  const plane = build('div', { class: 'plane' });
+  ROOT.insertBefore(plane, ROOT.children[1] || null);
+  const hostMode = () => { const want = primary.host.parentNode === document.body ? HOST_PAGE : HOST_FIXED; if (primary.host.style.position !== (want === HOST_PAGE ? 'absolute' : 'fixed')) primary.host.style.cssText = want + (primary.host.style.translate ? ';translate:' + primary.host.style.translate : ''); };
+  hostMode();
   /* TOP LAYER: a modal <dialog> or a popover is drawn above everything in the page, the tool included, and a modal
      makes everything outside it inert. Raising the tool above it does not help: it would be seen but not clicked, and
      a click on it would light-dismiss a popover. So while one is open the tool's elements move inside it (moveBefore
@@ -1061,7 +1076,7 @@ aside.fail .listing{display:none}
     const where = topLayer() || document.body;
     const was = primary.host.parentNode;
     seatIn(primary.host, where); if (composer) seatIn(composer.host, where);
-    if (primary.host.parentNode !== was) { if (rehomeWash) rehomeWash(); shake(); }
+    if (primary.host.parentNode !== was) { hostMode(); if (rehomeWash) rehomeWash(); shake(); }
     /* a dialog with a transform holds fixed children to its own box: put the layer back over the window */
     for (const h of [primary.host].concat(composer ? [composer.host] : [])) {
       h.style.translate = ''; if (where === document.body) continue;
@@ -1250,40 +1265,22 @@ aside.fail .listing{display:none}
      it, so a pin placed that way always trails its element by a frame and swims. So a pin whose element scrolls with the page
      sits in a layer that scrolls with the page too, and the browser carries it: it is placed again only when the page's layout
      changes, never because it scrolled.
-     - The page layer: one element of ours just before the tool's own, at the page's origin. Its pins are drawn above the page
-       and under every surface of the tool, as before.
+     - The page layer: the tool's own element, while it is in the page's <body>, is an empty box at the page's origin (see
+       makeHost), and its first child holds these pins, drawn above the page and under every surface of the tool, as
+       before. So the page gets no element from this that it did not have before.
      - Everything else stays on the window and is placed every frame, as before: an element that is fixed or sticky, under a
        transform or a running animation, in a frame, inside a box that scrolls on its own, or anything while a modal dialog
        is up. A scroll box gets no layer of ours inside it: anything put among the page's own elements changes which of the
        page's rules match them (:last-child, :empty, a count of children), and the page's styles are not ours to change. So does a pin while it is in use: open, previewed, focused, pressed or carried, because the note's card
        and the drag work in window coordinates.
      The layer is cut to the page's size (overflow clip), so a pin near the far edge never makes the page scroll. */
-  const LAYER_INLINE = 'all:initial!important;display:block!important;position:absolute!important;left:0!important;top:0!important;' +
-    'width:0px!important;height:0px!important;overflow:clip!important;pointer-events:none!important;';
-  const makeLayer = z => {
-    const el = document.createElement(LAYER_TAG);
-    el.style.cssText = LAYER_INLINE + (z ? 'z-index:' + z + '!important;' : '');
-    const root = el.attachShadow({ mode: 'open' });
-    root.append(build('style', { text: SKIN + '.pin{position:absolute}' }));
-    paintTheme(el);
-    const L = { el, root };
-    allLayers.add(L);
-    return L;
-  };
-  const pageLayer = makeLayer(2147483000);
-  { const h = primary.host; if (h.parentNode) h.parentNode.insertBefore(pageLayer.el, h); else document.body.append(pageLayer.el); }
+  const pageLayer = { el: plane, root: plane };
   let sizeDirty = true;
   const sizeWatch = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { sizeDirty = true; touch(); }) : null;
-  /* the page layer belongs with the page, beside the tool, while the tool is on the page (not in a dialog) */
-  const pageHome = () => {
-    if (primary.host.parentNode === document.body && (pageLayer.el.parentNode !== document.body || pageLayer.el.nextSibling !== primary.host)) {
-      document.body.insertBefore(pageLayer.el, primary.host); sizeDirty = true;
-    }
-  };
   const scrolledBoxes = new WeakSet();   // boxes seen scrolling: a box with overflow hidden that has scrolled once is a scroll box
   const sizeLayers = () => {
     sizeDirty = false;
-    const live = [...allLayers].filter(L => L.el.isConnected);
+    const live = primary.host.parentNode === document.body ? [pageLayer] : [];
     for (const L of live) { L.el.style.setProperty('width', '0px', 'important'); L.el.style.setProperty('height', '0px', 'important'); }
     const sizes = live.map(L => {
       const d = document.documentElement, o = L.el.getBoundingClientRect();
@@ -1319,16 +1316,14 @@ aside.fail .listing{display:none}
       if (v && (inMotion(elm) || busyEl(elm))) v = null;
       tierMemo.set(elm, { at: now, v, gen: tierGen });
     }
-    if (v === 'page') { pageHome(); return pageLayer; }
+    if (v === 'page') return pageLayer;
     return null;
   };
-  /* move a pin between the window and a layer, keeping focus where the browser has it */
-  const housePin = (btn, root) => {
-    if (btn.parentNode === root) return;
-    const had = btn.getRootNode().activeElement === btn;
-    try { if (root.moveBefore && btn.isConnected) root.moveBefore(btn, null); else root.append(btn); } catch (_) { root.append(btn); }
-    if (had && btn.getRootNode().activeElement !== btn) quietFocus(btn);
-  };
+  /* a pin goes between the window and the page layer without moving in the tree: every pin lives in the plane, fixed to
+     the window by default, and held to the page (absolute, in page coordinates) with .inpage. Moving a focused or pressed
+     element loses its focus or its click, and moving one inside a single shadow root with moveBefore crashes the page
+     in Chrome 158 */
+  const housePin = (btn, root) => { btn.classList.toggle('inpage', root === plane); };
 
   /* ---------- the wash on a target ---------- */
   /* One box of our own, laid over the target and moved with it. It takes the target's corners, stops at whatever clips the target,
@@ -1337,7 +1332,7 @@ aside.fail .listing{display:none}
   const WASH_PAD = 3, WASH_MOST = .3;
   const wash = build('div', { class: 'wash', 'aria-hidden': 'true' });
   /* the wash is under the pins: in the page layer while the tool is on the page, with the tool in a dialog otherwise */
-  rehomeWash = () => { const home = primary.host.parentNode === document.body ? pageLayer.root : ROOT; if (wash.parentNode !== home) home.append(wash); };
+  rehomeWash = () => { if (wash.parentNode !== plane) plane.insertBefore(wash, plane.children[0] || null); };   // under the pins, fixed to the window either way
   rehomeWash();
   let litNow = null, hopWait = 0;
   const clipsOf = elm => {
@@ -1423,7 +1418,7 @@ aside.fail .listing{display:none}
         bead.style.transform = 'translate(-9999px,-9999px)';
         entry2 = { btn: bead };
         armPin(bead, id);
-        ROOT.append(bead);
+        plane.append(bead);
         pinMap.set(id, entry2);
       }
       dressPin(entry2, th);
@@ -3048,10 +3043,8 @@ aside.fail .listing{display:none}
   let rev = 0;
   const ourNode = n => n instanceof Element && ourTag(n);
   new MutationObserver(muts => {
-    /* our own layers going in and out are not the page changing, unless the page threw one out */
-    let nodes = false, elements = false, thrown = false; const touched = [], restyledNow = [];
+    let nodes = false, elements = false; const touched = [], restyledNow = [];
     for (const m of muts) {
-      if (m.type === 'childList' && [...m.removedNodes].some(n => ourNode(n) && n.localName === LAYER_TAG)) thrown = true;
       if (ourNode(m.target) || (m.type === 'childList' && [...m.addedNodes, ...m.removedNodes].every(ourNode))) continue;
       if (m.type !== 'attributes') nodes = true;
       if (m.type === 'childList' && [...m.addedNodes, ...m.removedNodes].some(n => n.nodeType === 1)) elements = true;
@@ -3059,7 +3052,7 @@ aside.fail .listing{display:none}
       else if (m.type === 'attributes' && (m.attributeName === 'style' || m.attributeName === 'class') && m.target instanceof Element) { if (stir(m.target) || holdsPin(m.target)) restyledNow.push(m.target); }
       else touched.push(m.type === 'characterData' ? m.target.parentNode : m.target);   // words, hidden, open: a touch
     }
-    if (elements || thrown) shake(); else { if (touched.length) touch(touched); if (restyledNow.length) touch(restyledNow, true); }
+    if (elements) shake(); else { if (touched.length) touch(touched); if (restyledNow.length) touch(restyledNow, true); }
     if (!nodes) return;
     clearTimeout(rev);
     rev = setTimeout(() => {

@@ -28,7 +28,7 @@ Values are not repeated here. They live in `TOKENS` and `SCALE` in `crittable/pi
 | `selected` | Selected wash, quoted words |
 | `accent-wash` | Active menu choice, open trigger |
 | `halo` | Halo outside a focused field |
-| `text` / `text-author` / `text-body` / `text-meta` / `text-hint` | Text ladder (4 steps plus author) |
+| `text` / `text-author` / `text-body` / `text-meta` / `text-hint` | Text ladder (3 steps plus author). `text-hint` has had `text-meta`'s value since 2026-12-18: retuned to pass on 2026-11-18, it sat beside `text-meta` and no longer read as its own step. The name stays for now; its uses move to `text-meta` later |
 | `border-hair` / `border` / `border-emph` | Divider, container, emphasis |
 | `control-edge` | The edge of a field or an unfilled button. Ink in light, the same as `accent-edge`, so a field and the yellow button beside it are edged alike; soft in dark, where the yellow button has no edge. Rule: what you can act on has an ink edge, structure stays pale |
 | `accent` | Highlighter. **Only ever a fill behind ink**, never text or a thin line on a light surface |

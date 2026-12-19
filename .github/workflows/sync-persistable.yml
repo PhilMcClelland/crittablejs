@@ -18,6 +18,8 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
+      - name: Guards (the contributor router, raw colours in CSS, hand-rolled controls, and contrast of the role pairs)
+        run: python3 tests/guards_test.py
       - name: The smoke test passes on the new copies
         run: python3 smoke_test.py
       # the same browser check as check.yml: GitHub runs no check.yml for a pull request the workflow token opens, so

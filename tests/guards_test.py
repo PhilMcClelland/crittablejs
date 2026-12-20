@@ -313,30 +313,33 @@ def ratio(a, b):
 
 
 MUTED = 0.68        # ROW.OtherPage / ROW.Lost: content at .68 (spec/DESIGN.md, ROW table)
-FAINT_TOUCH = 0.35  # the row's unread and resolve toggles where there is no hover: "always shown, faint"
-FAINT_PHONE = 0.6   # the same toggles at phone size
-# DEC_270 was asked about read and resolved rows at reduced opacity, and field edges in dark. The rows at .68 today are
-# ROW.OtherPage and ROW.Lost, and control-edge in dark also edges the unfilled .tb (Resolve): both ride on it, for Phil to confirm.
+FAINT_TOUCH = 0.7   # the row's unread and resolve toggles where there is no hover: "always shown, faint" (pinwall.js, @media (hover:none) .tick)
+FAINT_PHONE = 0.7   # the same toggles at phone size (pinwall.js, @media (pointer:coarse) .tick)
+# The .68 mute is on ROW.OtherPage and ROW.Lost, and it is deliberate: "mute should mean something is wrong or elsewhere"
+# (DECISIONS.md, off-screen rows, 2026-11-17); DEC_270 then kept the muted rows under the minimums on purpose. Its text names
+# "read and resolved rows", and its reason ("what has been dealt with") fits those rather than OtherPage and Lost, so the
+# ROW table and the 2026-11-17 decision are cited with it.
 DEC_270 = "spec/DECISIONS.md, 'Are the muted rows and the soft field edges in dark retuned to the contrast minimums?' (2026-11-24, keep)"
-FOUND = "found 2026-12-19, for Phil"
+MUTED_ROWS = ("accepted: spec/DESIGN.md:187,189 (ROW.OtherPage 'content at .68 opacity', ROW.Lost 'same mute'); "
+              "spec/DECISIONS.md:66-71 (2026-11-17: mute means wrong or elsewhere); spec/DECISIONS.md:270-274, " + DEC_270)
+# control-edge in dark edges fields and the unfilled .tb (Resolve) alike; DESIGN.md says so and calls it soft in dark on purpose.
+SOFT_EDGE = "accepted: spec/DESIGN.md:33 (control-edge: 'the edge of a field or an unfilled button ... soft in dark'); spec/DECISIONS.md:270-274, " + DEC_270
 # name -> (source, baseline ratio). A pair under its minimum fails unless listed here, and fails anyway if it drops below
 # its baseline. An entry whose pair now passes, or no longer exists, fails too: remove it.
+# The faint row toggles (found 2026-12-19) are controls, which DEC_270 says meet the minimums, so they were fixed, not accepted.
 ACCEPTED = {
-    "light: muted row text-body on base": (DEC_270, 4.07),
-    "light: muted row text-body on hover/base": (DEC_270, 3.88),
-    "light: muted row face-0-ink on face-0": (DEC_270, 3.22),
-    "light: muted row face-1-ink on face-1": (DEC_270, 3.35),
-    "light: muted row face-2-ink on face-2": (DEC_270, 3.24),
-    "light: muted row face-3-ink on face-3": (DEC_270, 3.16),
-    "light: muted row face-4-ink on face-4": (DEC_270, 3.31),
-    "light: muted row face-5-ink on face-5": (DEC_270, 3.36),
-    "light: faint row toggle (touch) text-meta on base": (FOUND, 1.65),
-    "light: faint row toggle (phone) text-meta on base": (FOUND, 2.53),
-    "dark: control-edge on input": (DEC_270, 1.4),
-    "dark: control-edge on raised": (DEC_270, 1.5),
-    "dark: control-edge on base": (DEC_270, 1.44),
-    "dark: control-edge on overlay": (DEC_270, 1.46),
-    "dark: faint row toggle (touch) text-meta on base": (FOUND, 1.9),
+    "light: muted row text-body on base": (MUTED_ROWS, 4.07),
+    "light: muted row text-body on hover/base": (MUTED_ROWS, 3.88),
+    "light: muted row face-0-ink on face-0": (MUTED_ROWS, 3.22),
+    "light: muted row face-1-ink on face-1": (MUTED_ROWS, 3.35),
+    "light: muted row face-2-ink on face-2": (MUTED_ROWS, 3.24),
+    "light: muted row face-3-ink on face-3": (MUTED_ROWS, 3.16),
+    "light: muted row face-4-ink on face-4": (MUTED_ROWS, 3.31),
+    "light: muted row face-5-ink on face-5": (MUTED_ROWS, 3.36),
+    "dark: control-edge on input": (SOFT_EDGE, 1.4),
+    "dark: control-edge on raised": (SOFT_EDGE, 1.5),
+    "dark: control-edge on base": (SOFT_EDGE, 1.44),
+    "dark: control-edge on overlay": (SOFT_EDGE, 1.46),
 }
 # Pairs left out on purpose (WCAG exempts them, or what is behind them is not ours):
 EXEMPT = {

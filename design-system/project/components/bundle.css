@@ -373,7 +373,7 @@ aside.fail .listing{display:none}
 .scroll li.other .pick>.face,.scroll li.lost .pick>.face,
 .scroll li.other .txt>:not(.meta),.scroll li.lost .txt>:not(.meta){opacity:.68}
 .scroll li.resolving .tick{pointer-events:none;opacity:.6}
-@media (hover:none){.tick{opacity:.35}.pick .who .meta{opacity:0}}
+@media (hover:none){.tick{opacity:.7}.pick .who .meta{opacity:0}}   /* faint, but a control: .7 keeps the glyph at 3:1 in light (guards_test.py) */
 .scroll li.entering{animation:cm-row-in var(--cm-fast) var(--cm-ease)}
 .scroll li.leaving{animation:cm-row-out var(--cm-fast) var(--cm-ease) forwards;pointer-events:none}
 @keyframes cm-row-in{from{opacity:0;transform:translateY(-6px)}}
@@ -405,5 +405,5 @@ aside.fail .listing{display:none}
   textarea,input[type=search],.namefield,.you .namefield{font-size:var(--cm-fs-type);min-height:40px;padding-top:var(--cm-s2);padding-bottom:var(--cm-s2)}.compose textarea{min-height:40px}
   textarea,.namefield,.you .namefield{padding-left:var(--cm-s3);padding-right:var(--cm-s3)}   /* not the search field: its sides make room for its icon and its clear button */
   .compose .face{margin-bottom:9px}.thread .compose .face,.peek .compose .face{margin-bottom:7px}   /* still level with the last line of the taller field */
-  .tick{width:40px;height:40px;opacity:.6}.side-tools{top:-2px}.pick .who{min-height:36px}.pick .face{margin-top:7px}.pick .who .meta{min-width:84px}}
+  .tick{width:40px;height:40px;opacity:.7}.side-tools{top:-2px}.pick .who{min-height:36px}.pick .face{margin-top:7px}.pick .who .meta{min-width:84px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

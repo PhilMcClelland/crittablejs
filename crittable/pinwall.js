@@ -2394,8 +2394,63 @@ aside.fail .listing{display:none}
      and PNG with or without an sRGB tag or ICC profile all look the same, since the browser decodes them to one bitmap
      first, so no page-side method helps. Never tune the hex: a yellow tuned for one screen is wrong on a standard one. */
   const CURSOR_FILL = TOKENS.light.accent;
-  const pageText = 'html.pw-aim,html.pw-aim *{cursor:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2228%22 height=%2228%22 viewBox=%220 0 28 28%22%3E%3Cpath d=%22M3 25V14A11 11 0 0 1 25 14A11 11 0 0 1 14 25z%22 fill=%22' + encodeURIComponent(CURSOR_FILL) + '%22 stroke=%22' + encodeURIComponent(SCALE['pin-ink']) + '%22 stroke-width=%222%22/%3E%3C/svg%3E") 3 25,crosshair!important}html.pw-calm *{cursor:revert!important}::highlight(pw-quote){background-color:' + TOKENS.light.halo + '}html.pw-aim ::selection{background-color:' + TOKENS.light.halo + ';color:inherit}' + OPTS.tagName + '::backdrop,' + OPTS.tagName + '-editor::backdrop{display:none!important}@media print{' + OPTS.tagName + ',' + OPTS.tagName + '-editor{display:none!important}::highlight(pw-quote){background-color:transparent}}';
+  const pageText = 'html.pw-aim,html.pw-aim *{cursor:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2228%22 height=%2228%22 viewBox=%220 0 28 28%22%3E%3Cpath d=%22M3 25V14A11 11 0 0 1 25 14A11 11 0 0 1 14 25z%22 fill=%22' + encodeURIComponent(CURSOR_FILL) + '%22 stroke=%22' + encodeURIComponent(SCALE['pin-ink']) + '%22 stroke-width=%222%22/%3E%3C/svg%3E") 3 25,crosshair!important}html.pw-calm *{cursor:revert!important}' + OPTS.tagName + '::backdrop,' + OPTS.tagName + '-editor::backdrop{display:none!important}@media print{' + OPTS.tagName + ',' + OPTS.tagName + '-editor{display:none!important}}';   /* the quote wash, and its print rule, are in washText below */
   adopt(document, sheetOf(pageText), pageText);
+  /* PIN.Quoted and PLACING.Selecting paint the host page's own words, so their wash follows the host page, not the panel:
+     the viewer's theme says nothing about how bright that page is (DESIGN.md, Fixed colours). The page's ground decides:
+     the painted background of <body> over <html> over the canvas, whose colour comes from the scheme the page declares
+     (the color-scheme property or <meta name="color-scheme">). Under 0.179 relative luminance, where black and white
+     text would contrast equally, it is dark and gets the dark halo. Read again when the page or the viewer's scheme changes. */
+  const washText = dark => '::highlight(pw-quote){background-color:' + TOKENS[dark ? 'dark' : 'light'].halo + '}html.pw-aim ::selection{background-color:' + TOKENS[dark ? 'dark' : 'light'].halo + ';color:inherit}@media print{::highlight(pw-quote){background-color:transparent}}';
+  let colourPad = null;
+  const rgbaOf = c => {
+    let m = /^rgba?\(([^)]+)\)$/.exec(String(c || '').trim());
+    if (!m) {   // a colour kept in another form (oklch, color(), a name): let a canvas say it as rgb
+      try { colourPad = colourPad || document.createElement('canvas').getContext('2d'); colourPad.fillStyle = 'transparent'; colourPad.fillStyle = c; m = /^rgba?\(([^)]+)\)$/.exec(colourPad.fillStyle) || /^#([0-9a-f]{6})$/i.exec(colourPad.fillStyle); } catch (_) { return null; }
+      if (m && m[1].length === 6 && !/,/.test(m[1])) return [0, 2, 4].map(k => parseInt(m[1].slice(k, k + 2), 16)).concat(1);
+    }
+    if (!m) return null;
+    const v = m[1].split(/[\s,/]+/).filter(Boolean).map(parseFloat);
+    return v.length >= 3 && v.slice(0, 3).every(isFinite) ? [v[0], v[1], v[2], isFinite(v[3]) ? v[3] : 1] : null;
+  };
+  const hostDark = () => {
+    try {
+      const root = document.documentElement, cs = getComputedStyle(root), meta = document.querySelector('meta[name="color-scheme"]');
+      const said = ((cs.colorScheme && cs.colorScheme !== 'normal' ? cs.colorScheme : '') || (meta && meta.content) || '').toLowerCase();
+      const osDark = !!window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches === true;
+      const canvasDark = /dark/.test(said) && (!/light/.test(said) || osDark);
+      let [r, g, b] = canvasDark ? [18, 18, 18] : [255, 255, 255];
+      for (const el of [root, document.body]) {
+        const c = el && rgbaOf(getComputedStyle(el).backgroundColor);
+        if (c && c[3] > 0) { r = c[0] * c[3] + r * (1 - c[3]); g = c[1] * c[3] + g * (1 - c[3]); b = c[2] * c[3] + b * (1 - c[3]); }
+      }
+      const lin = x => (x /= 255) <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+      return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b) < 0.179;
+    } catch (_) { return false; }
+  };
+  /* kept by reference so the wash can be rewritten in place: an adopted sheet where the browser has them, else our own <style> */
+  const washSheet = Array.isArray(document.adoptedStyleSheets) ? sheetOf(washText(false)) : null, washEl = washSheet ? null : build('style', { text: washText(false) });
+  if (washSheet) adopt(document, washSheet, ''); else document.head.append(washEl);
+  let washDark = false;
+  const fitWash = () => {
+    const dark = hostDark();
+    if (dark === washDark) return;
+    washDark = dark;
+    if (washSheet) washSheet.replaceSync(washText(dark)); else washEl.textContent = washText(dark);
+  };
+  fitWash();
+  try {
+    const mq = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
+    if (mq && mq.addEventListener) mq.addEventListener('change', fitWash);
+    /* a theme switch on the page is a class, style or data attribute on <html> or <body>; our own pw-aim and pw-calm only
+       cost a re-read, since fitWash writes nothing when the answer has not changed */
+    const seen = new MutationObserver(fitWash), opts = { attributes: true, attributeFilter: ['class', 'style', 'data-theme', 'data-mode', 'data-color-scheme'] };
+    seen.observe(document.documentElement, opts); if (document.body) seen.observe(document.body, opts);
+    window.addEventListener('load', fitWash, { once: true });   // stylesheets that arrive after the tool
+    /* a page that fades its background between themes is still on the old colour when the class lands: read it again once the fade ends */
+    const faded = e => { if ((e.target === document.documentElement || e.target === document.body) && /background/.test(e.propertyName || '')) fitWash(); };
+    document.addEventListener('transitionend', faded, true); document.addEventListener('transitioncancel', faded, true);
+  } catch (_) {}
   const setAiming = on => {
     if (on && READ_ONLY) { warn('You are reading only.'); return; }
     W.placing = on;

@@ -212,7 +212,7 @@
         spec('ROW.UnreadFading', row({ unread: true, p: B, cls: 'is-hover' }), 'dot fades while hovered or selected'),
         spec('ROW.Resolved', row({ resolved: true, p: C })), spec('ROW.OtherPage', row({ cls: 'other', n: 1 })),
         spec('ROW.Offscreen', row({ cls: 'off' })), spec('ROW.Lost', row({ cls: 'lost' })), spec('ROW.Pointed', row({ cls: 'hot' }), 'its pin is hovered'),
-        spec('ROW.Resolving', row({ cls: 'resolving' }), 'toggle inert while the write is in flight'),
+        spec('ROW.Resolving', row({ cls: 'resolving' }), 'toggles inert, spinner on resolve while the write is in flight'),
         spec('ROW.Focus', (function () { var r = row(); r.querySelector('.pick').classList.add('is-focus'); return r; })()),
         spec('ROW.Entering / ROW.Leaving', b('div', {}, row({ cls: 'entering frozen' }), row({ cls: 'leaving frozen', p: B })), 'fade and slide a few px (fast)')),
       surface('8. Menus',

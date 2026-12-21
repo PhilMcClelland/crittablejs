@@ -344,7 +344,6 @@ ACCEPTED = {
 # Pairs left out on purpose (WCAG exempts them, or what is behind them is not ours):
 EXEMPT = {
     "disabled controls (.tb/.icb/menu at .4/.45, send-off-ink on send-off)": "WCAG 1.4.3 and 1.4.11 exempt inactive controls",
-    "ROW.Resolving toggles at .6": "inert while the save is in flight",
     "PIN.Muted at .72": "a pin sits on the host page, whose colour we do not know",
     "card-edge, border, border-hair": "structure, not a control; a card is found by its content (DESIGN.md: structure stays pale)",
 }

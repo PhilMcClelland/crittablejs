@@ -188,7 +188,7 @@ Flags are independent classes on the `li`, layered (Selected beats Hover).
 | `ROW.Offscreen` | `li.off` | full strength; meta says "Off screen". Not muted: the note is on this page and a click scrolls to it | n/a |
 | `ROW.Lost` | `li.lost` (status lost) | same mute; meta gives the reason | n/a |
 | `ROW.Pointed` | `li.hot` (JS `point`, pin hover) | `hover` wash | `fast` |
-| `ROW.Resolving` | `li.resolving` (JS `inFlight`) | toggles inert at .6 | instant |
+| `ROW.Resolving` | `li.resolving` (JS `inFlight`: any write on the note) and `.tick[aria-busy=true]` (JS `resolvingIds`: a resolve or reopen) | toggles inert while any write is in flight; during a resolve or reopen, the resolve toggle shows `COMPOSER.Saving`'s spinner in `text-meta` at full strength in place of its glyph, with `aria-busy`. Not a lower opacity: on touch the toggles rest at .7, so a dimmer one would not read as busy | spin .7s linear |
 | `ROW.Focus` | `.pick:focus-visible`, `.tick:focus-visible` | 2px `focus` ring | instant |
 | `ROW.Entering` / `ROW.Leaving` | `li.entering` / `li.leaving` (JS `reconcile`, after the first draw) | fade plus 6px slide | `fast` |
 

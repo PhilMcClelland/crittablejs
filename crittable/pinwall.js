@@ -459,7 +459,7 @@
     set(k, v) { placeLost(k); return super.set(k, v); }
     delete(k) { placeLost(k); return super.delete(k); }
   })();
-  const seenMemo = new Map(), pinMap = new Map(), inFlight = new Set();
+  const seenMemo = new Map(), pinMap = new Map(), inFlight = new Set(), resolvingIds = new Set();   // resolvingIds: the in-flight writes that are a resolve or reopen (ROW.Resolving's spinner)
   /* every pin asks for its note on every frame, so notes are found by id in a map, made again when the list changes */
   let byList = null, bySize = -1, byId = new Map();
   const lookup = id => {
@@ -940,7 +940,11 @@ aside.fail .listing{display:none}
 .scroll li.resolved .ex,.scroll li.resolved .who b{color:var(--cm-text-meta)}
 .scroll li.other .pick>.face,.scroll li.lost .pick>.face,
 .scroll li.other .txt>:not(.meta),.scroll li.lost .txt>:not(.meta){opacity:.68}
-.scroll li.resolving .tick{pointer-events:none;opacity:.6}
+.scroll li.resolving .tick{pointer-events:none}   /* any write on the note in flight: its toggles are inert */
+/* ROW.Resolving: a resolve or reopen in flight shows COMPOSER.Saving's spinner on its toggle, not a dimmer toggle (it rests at .7 on touch) */
+.tick[aria-busy=true]{position:relative;opacity:1}
+.tick[aria-busy=true] .ic{visibility:hidden}
+.tick[aria-busy=true]::after{content:"";position:absolute;inset:0;margin:auto;width:14px;height:14px;box-sizing:border-box;border-radius:var(--cm-r-full);border:2px solid currentColor;border-right-color:transparent;animation:cm-spin .7s linear infinite}
 @media (hover:none){.tick{opacity:.7}.pick .who .meta{opacity:0}}   /* faint, but a control: .7 keeps the glyph at 3:1 in light (guards_test.py) */
 .scroll li.entering{animation:cm-row-in var(--cm-fast) var(--cm-ease)}
 .scroll li.leaving{animation:cm-row-out var(--cm-fast) var(--cm-ease) forwards;pointer-events:none}
@@ -1860,7 +1864,7 @@ aside.fail .listing{display:none}
     const th = lookup(id);
     if (!th || inFlight.has(id)) return;
     cardErr = '';
-    inFlight.add(id);
+    inFlight.add(id); resolvingIds.add(id);
     scheduleList(); if (W.openId === id) drawThread();
     const next = !th.resolved, wasRead = !isFresh(th);
     try {
@@ -2908,7 +2912,7 @@ aside.fail .listing{display:none}
     const where = phase === 'other' ? th.route : phase === 'shown' || phase === 'wait' || phase === 'hidden' ? 'This page' : REASONS[phase];
     return {
       id: th.id, cls,
-      sig: [th.text, quote, th.authorName, th.replies.length, fresh, th.resolved, phase, sel, n, stamp, th.route, inFlight.has(th.id)],
+      sig: [th.text, quote, th.authorName, th.replies.length, fresh, th.resolved, phase, sel, n, stamp, th.route, inFlight.has(th.id), resolvingIds.has(th.id)],
       build: () => [
         build('button', { class: 'pick', type: 'button', title: REASONS[phase] && phase !== 'wait' && phase !== 'hidden' ? REASONS[phase] : since(th.created, true), 'aria-current': sel ? 'true' : null, on: { click: () => { fromRow = th.id; jumpTo(th.id); } } },
           badge(th),
@@ -2923,7 +2927,7 @@ aside.fail .listing{display:none}
             build('span', { class: 'sr', text: (fresh ? 'Unread. ' : '') + (th.resolved ? 'Resolved.' : '') }))),
         build('span', { class: 'side-tools' },
           fresh ? null : (() => { const b = build('button', { class: 'tick', type: 'button', 'aria-label': 'Mark note ' + n + ' as unread', title: 'Mark as unread', on: { click: () => markUnread(th.id) } }); b.append(icon('unread')); return b; })(),
-          READ_ONLY ? null : (() => { const b = build('button', { class: 'tick', type: 'button', 'aria-pressed': String(!!th.resolved), 'aria-label': th.resolved ? 'Reopen note ' + n : 'Resolve note ' + n, title: th.resolved ? 'Reopen' : 'Resolve', on: { click: () => toggleDone(th.id) } }); b.append(icon('tick')); return b; })())
+          READ_ONLY ? null : (() => { const b = build('button', { class: 'tick', type: 'button', 'aria-pressed': String(!!th.resolved), 'aria-busy': resolvingIds.has(th.id) ? 'true' : null, 'aria-label': th.resolved ? 'Reopen note ' + n : 'Resolve note ' + n, title: th.resolved ? 'Reopen' : 'Resolve', on: { click: () => toggleDone(th.id) } }); b.append(icon('tick')); return b; })())
       ]
     };
   };
@@ -3166,7 +3170,7 @@ aside.fail .listing{display:none}
   /* A load takes time, and what it brings back is the store as it was when the load began. So a note written here since
      then (made, moved, changed, deleted) keeps what this page knows, and the next load settles it. `wrote` is when. */
   const wrote = new Map();
-  const settle = id => { inFlight.delete(id); wrote.set(id, clock()); };
+  const settle = id => { inFlight.delete(id); resolvingIds.delete(id); wrote.set(id, clock()); };
   let syncing = false, again = false;
   const shape = th => JSON.stringify([th.text, th.resolved, th.edited, th.authorName, (th.replies || []).map(r => [r.id, r.text, r.edited, r.authorName])]);
   const sync = async () => {
@@ -3288,12 +3292,12 @@ aside.fail .listing{display:none}
     if (typeof OPTS.stateSheet === 'function') {
       /* PARTS: specimens are made by the product's own builders, with `spec` and the card's state set for the length of one build */
       const as = (th, v, fn) => {
-        const saved = [spec, editing, askDelete, editReply, askReply, cardMenu, cardErr, replyDraft, W.selected, W.status[th.id], noteCopied], busy = inFlight.has(th.id);
+        const saved = [spec, editing, askDelete, editReply, askReply, cardMenu, cardErr, replyDraft, W.selected, W.status[th.id], noteCopied], busy = inFlight.has(th.id), resolvingNow = resolvingIds.has(th.id);
         spec = { id: th.id, n: v.n || 4, fresh: !!v.unread, phase: v.phase, shared: !!v.shared };
         editing = v.editing ? th.id : null; askDelete = !!v.askDelete; editReply = v.editReply ? th.replies[v.editReply - 1] : null; askReply = v.askReply ? th.replies[v.askReply - 1] : null;
-        cardMenu = !!v.menu; noteCopied = v.linkCopied ? th.id : null; cardErr = v.err || ''; replyDraft = v.replyText || ''; if (v.sel) W.selected = th.id; if (v.phase) W.status[th.id] = v.phase; if (v.busy) inFlight.add(th.id);
+        cardMenu = !!v.menu; noteCopied = v.linkCopied ? th.id : null; cardErr = v.err || ''; replyDraft = v.replyText || ''; if (v.sel) W.selected = th.id; if (v.phase) W.status[th.id] = v.phase; if (v.busy) { inFlight.add(th.id); resolvingIds.add(th.id); }
         try { return fn(); }
-        finally { [spec, editing, askDelete, editReply, askReply, cardMenu, cardErr, replyDraft, W.selected] = saved; noteCopied = saved[10]; if (saved[9] === undefined) delete W.status[th.id]; else W.status[th.id] = saved[9]; if (!busy) inFlight.delete(th.id); }
+        finally { [spec, editing, askDelete, editReply, askReply, cardMenu, cardErr, replyDraft, W.selected] = saved; noteCopied = saved[10]; if (saved[9] === undefined) delete W.status[th.id]; else W.status[th.id] = saved[9]; if (!busy) inFlight.delete(th.id); if (!resolvingNow) resolvingIds.delete(th.id); }
       };
       let clones = 0;
       const bare = el => { el.removeAttribute('style'); el.removeAttribute('id'); el.querySelectorAll('[id]').forEach(n => n.removeAttribute('id')); return el; };

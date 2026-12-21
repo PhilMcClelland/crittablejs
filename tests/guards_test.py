@@ -122,9 +122,11 @@ CSS_ALLOW = {
 }
 # A token read in JS and written into CSS as a literal bypasses var(--cm-*): it ignores the theme and host overrides.
 BAKED_RX = re.compile(r"\b(?:TOKENS\s*(?:\.\s*(?:light|dark)|\[)|SCALE\s*\[\s*'(?!fast|medium|linger|instant|plant|mark-)[\w-]+'\s*\])")
+# A line can be covered by more than one entry; every entry that names it counts as used.
 BAKED_ALLOW = {
-    (PW, "const CURSOR_FILL = TOKENS.light.accent"): "open question for Phil (probe-theme finding 1, 2026-12-19): the aim cursor is baked from the light accent; should page-level colours follow the tool's theme or the host page?",
-    (PW, "const pageText = 'html.pw-aim"): "open question for Phil (probe-theme finding 1): the page sheet bakes TOKENS.light.halo into ::highlight(pw-quote) and ::selection while aiming, and SCALE pin-ink (fixed in both themes) into the cursor's stroke",
+    (PW, "const CURSOR_FILL = TOKENS.light.accent"): "the aim cursor sits on the host page, which cannot see the tool's --cm-* variables, so its fill is baked; the accent is the same in both sets, so it needs no theme (decided 2026-12-21: page-level colours follow the host page)",
+    (PW, "const pageText = 'html.pw-aim"): "the host page's sheet cannot see the tool's --cm-* variables: SCALE pin-ink (fixed in both themes) is baked into the aim cursor's stroke",
+    (PW, "::highlight(pw-quote){background-color:'"): "the wash on quoted words and the selection while aiming are drawn by the host page's sheet, which cannot see the tool's --cm-* variables, so the halo is read from TOKENS directly; it follows the host page's ground, light or dark (spec/DECISIONS.md, 'Whose theme does the wash on quoted words follow?'). Matches wherever that rule is built: the page sheet before that change, washText after it",
 }
 
 
@@ -173,9 +175,9 @@ def css_lint():
                 ln = raw.splitlines()[line_of(raw, m.start()) - 1]
                 if re.search(r"vars\(TOKENS\.(light|dark)\)|vars\(SCALE\)|msOf|parseFloat\(SCALE", ln):
                     continue   # the :host emission of every token, and motion durations read as numbers
-                key = next((k for k in BAKED_ALLOW if k[0] == rel and k[1] in ln), None)
-                if key:
-                    used_baked.add(key)
+                keys = [k for k in BAKED_ALLOW if k[0] == rel and k[1] in ln]
+                if keys:
+                    used_baked.update(keys)
                     continue
                 fail(g, f"{rel}:{line_of(raw, m.start())}: token value baked into CSS ({m.group(0)}); write var(--cm-<name>) so it follows the theme and host overrides")
     check_allowlist(g, CSS_ALLOW, used)

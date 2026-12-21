@@ -941,10 +941,11 @@ aside.fail .listing{display:none}
 .scroll li.other .pick>.face,.scroll li.lost .pick>.face,
 .scroll li.other .txt>:not(.meta),.scroll li.lost .txt>:not(.meta){opacity:.68}
 .scroll li.resolving .tick{pointer-events:none}   /* any write on the note in flight: its toggles are inert */
-/* ROW.Resolving: a resolve or reopen in flight shows COMPOSER.Saving's spinner on its toggle, not a dimmer toggle (it rests at .7 on touch) */
+/* ROW.Resolving: a resolve or reopen in flight shows COMPOSER.Saving's spinner on its toggle, not a dimmer toggle (it rests at .7 on touch).
+   Centred in the toggle like its glyph, and the glyph's size (the tick spans about 10px), so it sits level with the unread dot beside it */
 .tick[aria-busy=true]{position:relative;opacity:1}
 .tick[aria-busy=true] .ic{visibility:hidden}
-.tick[aria-busy=true]::after{content:"";position:absolute;inset:0;margin:auto;width:14px;height:14px;box-sizing:border-box;border-radius:var(--cm-r-full);border:2px solid currentColor;border-right-color:transparent;animation:cm-spin .7s linear infinite}
+.tick[aria-busy=true]::after{content:"";position:absolute;inset:0;margin:auto;width:10px;height:10px;box-sizing:border-box;border-radius:var(--cm-r-full);border:1.5px solid currentColor;border-right-color:transparent;animation:cm-spin .7s linear infinite}
 @media (hover:none){.tick{opacity:.7}.pick .who .meta{opacity:0}}   /* faint, but a control: .7 keeps the glyph at 3:1 in light (guards_test.py) */
 .scroll li.entering{animation:cm-row-in var(--cm-fast) var(--cm-ease)}
 .scroll li.leaving{animation:cm-row-out var(--cm-fast) var(--cm-ease) forwards;pointer-events:none}

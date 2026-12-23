@@ -545,6 +545,17 @@ const seeded = fail => `(() => { const rows = [
       await page.waitForTimeout(1900);
       assert.deepStrictEqual([(await q('.scroll .tick[aria-busy]')).length, (await q('.scroll li:not(.resolving) .tick[aria-pressed=false]')).length], [0, 1], 'once the write is answered (here it fails, so the row stays), the toggle is back and nothing is busy');
     });
+    await scene('the wash on quoted words follows the host page, not the viewer\'s theme', { colorScheme: 'light' },
+      `document.addEventListener('DOMContentLoaded', () => { document.body.style.background = '#15171c'; });`, async ({ page }) => {
+      const wash = () => page.evaluate(() => [...document.adoptedStyleSheets].flatMap(s => [...s.cssRules]).map(r => r.cssText).find(t => /^::highlight\(pw-quote\)/.test(t)) || '');
+      assert(/0\.3\)/.test(await wash()), 'a dark page under a light system gets the dark halo: ' + await wash());
+      await page.evaluate(() => { document.body.style.background = '#ffffff'; }); await page.waitForTimeout(150);
+      assert(/0\.55\)/.test(await wash()), 'the page turning light brings the light halo back: ' + await wash());
+      await page.emulateMedia({ colorScheme: 'dark' }); await page.waitForTimeout(150);
+      assert(/0\.55\)/.test(await wash()), 'and a dark system does not change it on a light page: ' + await wash());
+      await page.evaluate(() => { document.body.style.transition = 'background-color .3s'; document.body.style.background = '#15171c'; }); await page.waitForTimeout(600);
+      assert(/0\.3\)/.test(await wash()), 'a page that fades to dark gets the dark halo once the fade ends: ' + await wash());
+    });
     await scene('tracking parameters in the address are still the same page', {}, null, async ({ page, pinOf, place }) => {
       await place('same page');
       await page.goto(url + '?utm_source=mail&fbclid=x'); await page.waitForTimeout(900);

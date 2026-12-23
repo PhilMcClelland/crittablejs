@@ -93,7 +93,7 @@ Selectors are inside the shadow root. "JS" names the code path that sets the hoo
 | `PLACING.On` | `html.pw-aim` + `LAUNCHER.Armed` | the cursor is the pin shape, tip on the hotspot | instant cursor |
 | `PLACING.TargetHint` | `.wash.on` (JS `lit()`, `seatWash()`) | `pin-wash` fill, no edge; it thins as the target grows (full strength on something small, none at three tenths of the view); 3px beyond the target on each side; one patch per line when the target is words that wrap; the target's own corner radius, or `r-sm` when it has none; stops at whatever clips the target | fades in `fast`; travels to the next target `fast` (`.hop`); follows scroll instantly |
 | `PLACING.WideTarget` | `.wash` without `.on` | nothing drawn when the visible target covers three tenths of the view or more, or is the page body | fades out `fast` |
-| `PLACING.Selecting` | `html.pw-aim ::selection` on the host page, while a pointer button is down and the selection is not empty | the selection takes the light `halo` fill (the same as a quoted run, `::highlight(pw-quote)`), text colour untouched; `.wash` loses `.on`. "switch anchor visual to JUST the highlight ... when we're dragging text to anchor" | wash fades `fast` |
+| `PLACING.Selecting` | `html.pw-aim ::selection` on the host page, while a pointer button is down and the selection is not empty | the selection takes the `halo` fill of the host page's scheme (light `halo` on a light page, dark `halo` on a dark one; the same as a quoted run, `::highlight(pw-quote)`), text colour untouched; `.wash` loses `.on`. "switch anchor visual to JUST the highlight ... when we're dragging text to anchor" | wash fades `fast` |
 | `PLACING.OverOwnUI` | pointer path inside our hosts | no wash; our buttons keep their own cursor | instant |
 | `PLACING.Draft` | `.pin.draft` + composer | see `PIN.Draft` | `cm-plant` |
 | `PLACING.Moving` | `html.pw-aim` + `.pin.lifted` on the note being moved (JS `startMove()`, `moveTo()`) | the cursor of `PLACING.On`; the pin as `PIN.Lifted`; the wash of `PLACING.TargetHint` under the pointer | instant cursor |
@@ -114,7 +114,7 @@ Selectors are inside the shadow root. "JS" names the code path that sets the hoo
 | `PIN.Offstage` | inline `visibility:hidden` (frame loop) | not visible; the row carries it (`ROW.Offscreen`) | instant |
 | `PIN.Concealed` | pin not created (`visiblePins`) | not drawn | instant |
 | `PIN.Pointed` | `.pin.hot` (JS `point`, row hover) | lifts 2px, `accent` ring with an ink edge | `fast` |
-| `PIN.Quoted` | CSS highlight `pw-quote` (JS `paintQuotes`, Custom Highlight API; skipped where unsupported) | anchored words get an accent wash on the host page; no host DOM changes | instant |
+| `PIN.Quoted` | CSS highlight `pw-quote` (JS `paintQuotes`, Custom Highlight API; skipped where unsupported) | anchored words get a `halo` wash on the host page, from the set that matches the page's ground (its painted background, not the viewer's theme; DECISIONS.md, "Whose theme does the wash on quoted words follow?"); no host DOM changes | instant |
 
 ### Thread card
 

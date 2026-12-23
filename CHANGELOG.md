@@ -2,6 +2,16 @@
 
 A page runs the version its script tag names (the `@v…` in a hosted address), or the version of the folder that was copied. `data-version` on the tool's element says which.
 
+## 0.10.0
+
+Clearer states in the panel and on dark pages. Notes, places and stores are as in 0.9.0.
+
+- **Add note shows it is on with a solid fill.** While a note is being placed, the panel's Add note turns to the panel's darkest ink in a light theme and its lightest in a dark one, with its label in the panel's colour, like the launcher's way out. It used to keep its yellow and draw an inset ring, which read as keyboard focus, so pressing the comment key seemed to land focus on it. The keyboard focus ring is now the only ring it shows.
+- **Quoted words on a dark page get the dark highlight.** The wash on quoted words, and the selection while placing a note, follow the host page's own background rather than always using the light theme's yellow, so a dark page no longer gets a bright block behind its light text.
+- **Resolving a note from the list shows a spinner** in the row's resolve toggle until the store answers, in place of a slightly dimmer toggle that was hard to tell from rest.
+- **The row's unread and resolve toggles are easier to see on touch screens,** where there is no hover: they rest at 70% (3:1 or better against the panel) instead of 35% or 60%.
+- **Hint text matches the meta text,** one grey instead of two that sat too close to tell apart.
+
 ## 0.9.0
 
 Fixes for pages that trap, print, zoom or guard their styles, and one yellow throughout. Notes, places and stores are as in 0.8.0.

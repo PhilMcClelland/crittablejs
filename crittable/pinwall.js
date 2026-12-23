@@ -499,7 +499,7 @@
     light: {
       base: '#f6f6f9', raised: '#ffffff', hover: 'rgba(24,22,48,.06)', overlay: '#ffffff', input: '#ffffff', strip: '#efeff4',
       selected: 'rgba(255,216,58,.42)', 'accent-wash': 'rgba(255,216,58,.30)', halo: 'rgba(255,216,58,.55)',
-      text: '#17161f', 'text-author': '#2a2935', 'text-body': '#3a3c4a', 'text-meta': '#5c6072', 'text-hint': '#676b7d',
+      text: '#17161f', 'text-author': '#2a2935', 'text-body': '#3a3c4a', 'text-meta': '#5c6072', 'text-hint': '#5c6072',
       'border-hair': 'rgba(24,22,48,.10)', border: 'rgba(24,22,48,.18)', 'border-emph': 'rgba(24,22,48,.47)', 'control-edge': '#17161f',
       accent: '#ffd83a', 'accent-ink': '#17161f', 'accent-deep': '#f2c200', 'on-accent': '#17161f', 'accent-edge': '#17161f', focus: '#17161f', 'card-edge': 'rgba(24,22,48,.60)',
       ok: '#1d8448', warn: '#a8480c', err: '#bf2539', 'on-err': '#ffffff', info: '#2a68c8', neutral: '#566780', done: '#1d8448', 'on-done': '#ffffff',
@@ -510,7 +510,7 @@
     dark: {
       base: '#121218', raised: '#1c1c25', hover: '#282832', overlay: '#16161d', input: '#0d0d12', strip: '#1a1a22',
       selected: 'rgba(255,216,58,.16)', 'accent-wash': 'rgba(255,216,58,.12)', halo: 'rgba(255,216,58,.30)',
-      text: '#f3f3f8', 'text-author': '#dedee8', 'text-body': '#c6c8d5', 'text-meta': '#9a9eb0', 'text-hint': '#8d91a3',
+      text: '#f3f3f8', 'text-author': '#dedee8', 'text-body': '#c6c8d5', 'text-meta': '#9a9eb0', 'text-hint': '#9a9eb0',
       'border-hair': 'rgba(255,255,255,.07)', border: 'rgba(255,255,255,.13)', 'border-emph': 'rgba(255,255,255,.34)', 'control-edge': 'rgba(255,255,255,.13)',
       accent: '#ffd83a', 'accent-ink': '#ffd83a', 'accent-deep': '#ffe36e', 'on-accent': '#15151b', 'accent-edge': 'transparent', focus: '#ffd83a', 'card-edge': 'rgba(255,255,255,.34)',
       ok: '#3fcf7f', warn: '#ff9d57', err: '#ff6b7e', 'on-err': '#15151b', info: '#5ca4ff', neutral: '#8a99b0', done: '#d8dae2', 'on-done': '#15151b',

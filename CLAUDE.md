@@ -2,6 +2,8 @@
 
 Make any coded prototype crittable: pin notes on any web page. (The main file is `crittable/pinwall.js` and some class names start `pw-`; do not rename those.) The tool is `crittable/` (vanilla JS, shadow DOM, one file: `crittable/pinwall.js`). Specs are in `spec/`. Shared stores are adapters in `crittable/backends/`, with agent setup files in `backends/<name>/` and the contract in `spec/STORAGE.md` (Persistable.js, our own store, lives in the `persistablejs` repo; everything in `crittable/vendor/` and `tests/vendor/` is an unchanged copy that arrives as a pull request whenever it changes there, so change them there, never here); `AGENTS.md` is written for an adopter's agent, not for you. `index.html` is the docs page: a host page that runs the tool and takes its tokens from the generated `site/tokens.css`; never write a colour or motion value into it by hand.
 
+Work here is not done until these pass: `python3 smoke_test.py`, `python3 tests/guards_test.py`, and `PLAYWRIGHT_CORE=<path to playwright-core> node tests/browser_test.js` (setup in step 7 below). Say which you ran.
+
 Do not copy another project's source, copy or assets into this repository. Where `spec/DECISIONS.md` records a decision, it wins over older behaviour of the code (for example Escape, and the missing-pin dialog); do not undo one without new evidence.
 
 ## Designing UI here

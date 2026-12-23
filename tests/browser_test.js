@@ -535,6 +535,16 @@ const seeded = fail => `(() => { const rows = [
       assert.strictEqual((await q('.card.thread')).length, 1, 'the linked note opened after the slow load');
       assert(!/could not be found/.test((await q('.note-banner', 'el.textContent'))[0] || ''), 'and nobody was told it could not be found');
     });
+    await scene('a resolve in flight shows a spinner on its toggle until it lands', {},
+      `window.CRITTABLE_CONFIG = { backend: { async load() { return [{ id: 'slowres', text: 'resolve me', authorName: 'Ada Vale', authorId: 'u9', created: Date.now() - 6e4, updated: 1, route: '/sample/', resolved: false, replies: [], anchor: { k: 'text', tag: 'BUTTON', v: 'Reserve a crate', dx: 20, dy: 8 } }]; },
+        async create(t) { return t; }, async update() { await new Promise(r => setTimeout(r, 1500)); throw new Error('down'); }, async remove() {} } };`, async ({ page, q, key }) => {
+      await key('c', 300); await key('Escape', 400);
+      const tick = page.locator('aside .scroll .tick[aria-pressed]').first();
+      await tick.hover(); await tick.click(); await page.waitForTimeout(250);
+      assert.deepStrictEqual(await q('.scroll li.resolving .tick[aria-pressed]', '[el.getAttribute("aria-busy"), getComputedStyle(el, "::after").animationName, getComputedStyle(el).opacity]'), [['true', 'cm-spin', '1']], 'mid-save: the resolve toggle is busy, spinning, at full strength');
+      await page.waitForTimeout(1900);
+      assert.deepStrictEqual([(await q('.scroll .tick[aria-busy]')).length, (await q('.scroll li:not(.resolving) .tick[aria-pressed=false]')).length], [0, 1], 'once the write is answered (here it fails, so the row stays), the toggle is back and nothing is busy');
+    });
     await scene('tracking parameters in the address are still the same page', {}, null, async ({ page, pinOf, place }) => {
       await place('same page');
       await page.goto(url + '?utm_source=mail&fbclid=x'); await page.waitForTimeout(900);

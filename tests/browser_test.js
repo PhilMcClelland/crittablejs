@@ -329,6 +329,27 @@ const seeded = fail => `(() => { const rows = [
       await page.locator('.dock button').click(); await page.waitForTimeout(300);
       assert(!(await aiming(page)), 'the launcher cancels placing'); assert(!(await q('aside', 'el.className'))[0].includes('shut'), 'and leaves the panel as it was');
     });
+    await scene('Add note shows it is on with a fill, not a ring, and the fill holds its shape on the panel in both themes', { colorScheme: 'light' }, null, async ({ page, q }) => {
+      const lum = c => { const v = c.match(/[\d.]+/g).slice(0, 3).map(n => { n = n / 255; return n <= .03928 ? n / 12.92 : ((n + .055) / 1.055) ** 2.4; }); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; };
+      const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + .05) / (y + .05); };
+      const look = async () => (await q('aside .tools .add', '(s => [s.backgroundColor, s.color, s.boxShadow, s.outlineStyle, getComputedStyle(el.closest("aside")).backgroundColor, el.getAttribute("aria-pressed")])(getComputedStyle(el))'))[0];
+      await page.locator('.dock button').click(); await page.waitForTimeout(600);
+      const add = page.locator('aside .tools .add'); const box = await add.boundingBox();
+      for (const scheme of ['light', 'dark']) {
+        await page.emulateMedia({ colorScheme: scheme }); await page.waitForTimeout(100);
+        if (!(await aiming(page))) await add.click();
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await page.waitForTimeout(300);
+        let [bg, fg, shadow, outline, panel, pressed] = await look();
+        assert.strictEqual(pressed, 'true', scheme + ': Add note is on while placing');
+        assert.strictEqual(shadow, 'none', scheme + ': hovered while on, it draws no ring: ' + shadow);
+        assert(ratio(bg, panel) >= 3, scheme + ': hovered, its fill ' + bg + ' holds its shape on the panel ' + panel + ' (' + ratio(bg, panel).toFixed(2) + ':1)');
+        await page.mouse.move(40, 700); await page.waitForTimeout(300);
+        [bg, fg, shadow, outline, panel] = await look();
+        assert(shadow === 'none' && outline === 'none', scheme + ': on, with the pointer away and no keyboard focus, no ring and no outline: ' + shadow + ' / ' + outline);
+        assert(ratio(bg, panel) >= 3, scheme + ': its fill ' + bg + ' clears 3:1 on the panel ' + panel + ' (' + ratio(bg, panel).toFixed(2) + ':1)');
+        assert(ratio(fg, bg) >= 4.5, scheme + ': its label ' + fg + ' clears 4.5:1 on the fill (' + ratio(fg, bg).toFixed(2) + ':1)');
+      }
+    });
     await scene('panel: row focus, menus', {}, null, async ({ page, q, focus, place, key }) => {
       await place('row note'); await key('Escape'); await key('Escape');
       await page.locator('.dock button').first().click(); await page.waitForTimeout(600);

@@ -33,7 +33,7 @@ Values are not repeated here. They live in `TOKENS` and `SCALE` in `crittable/pi
 | `control-edge` | The edge of a field or an unfilled button. Ink in light, the same as `accent-edge`, so a field and the yellow button beside it are edged alike; soft in dark, where the yellow button has no edge. Rule: what you can act on has an ink edge, structure stays pale |
 | `accent` | Highlighter. **Only ever a fill behind ink**, never text or a thin line on a light surface |
 | `accent-ink` | Links, unread dot, checked controls |
-| `accent-deep` | Retired for controls: kept only for the design system's cover art. An accent control keeps `accent` at rest, hovered and pressed (one yellow, the mark's and the pins'); hover adds a 1px inset `pin-ink` ring, pressed a 2px one |
+| `accent-deep` | Retired for controls: kept only for the design system's cover art. An accent control keeps `accent` at rest and hovered (one yellow, the mark's and the pins'); hover adds a 1px inset `pin-ink` ring. A toggle that is on (Add note, `SIDEBAR.Adding`) leaves the yellow for a solid `text` fill instead: a ring is how focus is shown |
 | `accent-edge` | 1px edge under an accent fill |
 | `focus` | Focus ring, focused field border |
 | `card-edge` | Hairline round every floating card |
@@ -162,6 +162,7 @@ Disabled send: `send-off` fill, `send-off-ink` glyph, not-allowed cursor.
 | `SIDEBAR.Closed` | `aside.shut` | translated off its edge, then `visibility:hidden` | after `medium` |
 | `SIDEBAR.Opening` | `.shut` removed | `base` fill, `elev-edge`, `border-hair` edge | transform `medium` `ease` |
 | `SIDEBAR.Open` | `aside` | under 520px wide the panel covers the page and nothing is padded aside; otherwise one head block on `base`: the title, which is the lockup: the mark (`.brand`, 22px, the pin in `accent` with a `pin-ink` edge and its eyes), a 6px gap, and the product name in `text` at `fw-strong`, a hair tight (-.01em), with its extension (".js") in `text-meta` at `fw-regular`, with filter, more and close on its line, the search field under it with Add note (`.btn.add`, the panel's one `accent` fill) beside it, then a `border-hair` rule; scroll list | n/a |
+| `SIDEBAR.Adding` | `.tools .add[aria-pressed=true]` (JS `setAiming`), while `PLACING.On` | Add note turns solid: `text` fill and edge, label and icon in `base` (near-black in light, near-white in dark), no ring; hovered, the fill is `text-author`, still no ring. The keyboard focus ring (2px `focus` outline, 2px out) is the only ring it can show | colours `fast` |
 | `SIDEBAR.Closing` | `.shut` added | same, sliding out; launcher returns | `medium` |
 | `SIDEBAR.OpenLeft` / `SIDEBAR.OpenRight` | `aside.left` / `aside.right` | mirror image | panel re-seats |
 | `SIDEBAR.Searching` | `aside.searching` | field focus per `COMPOSER.Focused`; clear button fades in | `fast` |

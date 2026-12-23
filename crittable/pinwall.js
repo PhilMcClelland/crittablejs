@@ -847,7 +847,7 @@ textarea.warn-off{transition:border-color var(--cm-linger) var(--cm-ease),box-sh
 .failed textarea{border-color:var(--cm-err)}
 .row{display:flex;justify-content:flex-end;align-items:center;gap:var(--cm-s2);margin-top:var(--cm-s2)}
 .btn{background:var(--cm-accent);border:1px solid var(--cm-accent-edge);border-radius:var(--cm-r-md);color:var(--cm-on-accent);padding:5px var(--cm-s3);font-weight:var(--cm-fw-strong);
-  transition:background-color var(--cm-fast) var(--cm-ease),box-shadow var(--cm-fast) var(--cm-ease)}
+  transition:background-color var(--cm-fast) var(--cm-ease),border-color var(--cm-fast) var(--cm-ease),color var(--cm-fast) var(--cm-ease),box-shadow var(--cm-fast) var(--cm-ease)}
 .btn:hover:not(:disabled),.btn.is-hover:not(:disabled){box-shadow:inset 0 0 0 1px var(--cm-pin-ink)}
 .btn:disabled{background:var(--cm-send-off);color:var(--cm-send-off-ink);border-color:transparent;cursor:not-allowed}
 .btn.danger{background:var(--cm-err);color:var(--cm-on-err);border-color:transparent}
@@ -884,7 +884,11 @@ aside.scrolled .tools{border-bottom-color:var(--cm-border-hair)}
 .find input{align-self:stretch}
 /* the panel's one filled control: it starts a note, which is the only live thing here */
 .tools .add{display:inline-flex;align-items:center;gap:var(--cm-s1);flex:none;white-space:nowrap;padding:5px var(--cm-s2) 5px 6px}
-.tools .add[aria-pressed=true],.tools .add[aria-pressed=true]:hover:not(:disabled){box-shadow:inset 0 0 0 2px var(--cm-pin-ink)}
+/* SIDEBAR.Adding: on while a note is being placed, it turns solid in the panel's strongest ink, the label in the panel's ground, like
+   the launcher's way out. An inset ring read as keyboard focus; a dark fill alone vanished on the dark panel, so the fill follows the
+   theme (text and base: near-black in light, near-white in dark). Hover shifts the fill one step, and never draws a ring. */
+.tools .add[aria-pressed=true]{background:var(--cm-text);border-color:var(--cm-text);color:var(--cm-base);box-shadow:none}
+.tools .add[aria-pressed=true]:hover:not(:disabled),.tools .add[aria-pressed=true].is-hover:not(:disabled){background:var(--cm-text-author);border-color:var(--cm-text-author);box-shadow:none}
 .find{position:relative;flex:1;display:flex;align-items:center}
 .find>.ic{position:absolute;left:var(--cm-s2);color:var(--cm-text-hint);pointer-events:none}
 .find input{padding-left:28px;padding-right:28px}

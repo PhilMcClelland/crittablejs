@@ -269,6 +269,7 @@ stateDiagram-v2
 | `SIDEBAR.Open` | Docked | B V |
 | `SIDEBAR.Closing` | Sliding out; launcher returns | B |
 | `SIDEBAR.OpenLeft` / `SIDEBAR.OpenRight` | Docking side (setting) | B V |
+| `SIDEBAR.Adding` | A note is being placed: Add note in the panel head is on (`aria-pressed`) and shows it with a solid fill, the panel's way out beside the launcher's | new |
 | `SIDEBAR.Searching` | Text in search field | V |
 | `SIDEBAR.Filtered` | Sort or show-resolved differs from default | new |
 | `SIDEBAR.Alias` | The host page has not said who this person is (whatever the store): they write under a made-up name until they give their own, and the foot of the panel says which ("Critting as …") and offers a pencil to use their own | new |

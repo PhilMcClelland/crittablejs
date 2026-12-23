@@ -322,7 +322,7 @@ FAINT_PHONE = 0.7   # the same toggles at phone size (pinwall.js, @media (pointe
 # "read and resolved rows", and its reason ("what has been dealt with") fits those rather than OtherPage and Lost, so the
 # ROW table and the 2026-11-17 decision are cited with it.
 DEC_270 = "spec/DECISIONS.md, 'Are the muted rows and the soft field edges in dark retuned to the contrast minimums?' (2026-11-24, keep)"
-MUTED_ROWS = ("accepted: spec/DESIGN.md:187,189 (ROW.OtherPage 'content at .68 opacity', ROW.Lost 'same mute'); "
+MUTED_ROWS = ("accepted: spec/DESIGN.md:188,190 (ROW.OtherPage 'content at .68 opacity', ROW.Lost 'same mute'); "
               "spec/DECISIONS.md:66-71 (2026-11-17: mute means wrong or elsewhere); spec/DECISIONS.md:270-274, " + DEC_270)
 # control-edge in dark edges fields and the unfilled .tb (Resolve) alike; DESIGN.md says so and calls it soft in dark on purpose.
 SOFT_EDGE = "accepted: spec/DESIGN.md:33 (control-edge: 'the edge of a field or an unfilled button ... soft in dark'); spec/DECISIONS.md:270-274, " + DEC_270
@@ -386,6 +386,10 @@ def contrast():
             pairs.append((f"{th}: faint row toggle ({name}) text-meta on base", ratio(over(t["text-meta"], t["base"], a), t["base"]), 3))
         # a resolved toggle: the tick on its done disc (icon) and the disc against the panel
         pairs.append((f"{th}: done disc on base", ratio(t["done"], t["base"]), 3))
+        # SIDEBAR.Adding: Add note while on is a solid text fill on the panel (UI, 3:1), its label and icon in base on it (4.5:1); hovered, text-author
+        for fill in ("text", "text-author"):
+            pairs.append((f"{th}: pressed Add note fill {fill} on base", ratio(t[fill], t["base"]), 3))
+            pairs.append((f"{th}: pressed Add note label base on {fill}", ratio(t["base"], t[fill]), 4.5))
         # the icon buttons' glyph (.icb, text-meta) on the surfaces they sit on
         for bg in ("raised", "base", "overlay"):
             pairs.append((f"{th}: icon glyph text-meta on {bg}", ratio(t["text-meta"], t[bg]), 3))

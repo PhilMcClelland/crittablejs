@@ -138,6 +138,7 @@
       a.className = (o.side || 'right') + (o.query ? ' searching' : '') + (o.loading ? ' loading' : '') + (o.failed ? ' fail' : '') + (o.half ? ' half' : '');
       if (o.query) q.value = o.query; if (o.searchFocus) add(q, 'is-focus');
       if (o.filtered) add(a.querySelector('header .icb'), 'filtered');
+      if (o.adding) a.querySelector('.tools .add').setAttribute('aria-pressed', 'true');
       var sec = a.querySelector('.listing section');
       sec.hidden = false; sec.querySelector('h3').textContent = 'This page (2)';
       sec.querySelector('ul').append(rowLi({ unread: true, text: 'Ice trays look full.', replies: 0, n: 4 }), rowLi({ p: B, text: 'Rota link should open in place.', replies: 0, n: 3 }));
@@ -202,7 +203,7 @@
         spec('SIDEBAR.Closed', none('off-screen')), spec('SIDEBAR.Opening', side({ half: true }), 'slides from the docked edge (medium)'),
         spec('SIDEBAR.Open', side()), spec('SIDEBAR.Closing', side({ half: true }), 'slides out; launcher returns'),
         spec('SIDEBAR.OpenLeft / SIDEBAR.OpenRight', side({ side: 'left' }), 'mirror image; right shown under SIDEBAR.Open'),
-        spec('SIDEBAR.Searching', side({ query: 'rota', searchFocus: true })), spec('SIDEBAR.Filtered', side({ filtered: true }), 'dot on the filter button'),
+        spec('SIDEBAR.Adding', side({ adding: true }), 'Add note on while a note is placed: a solid ink fill, no ring'), spec('SIDEBAR.Searching', side({ query: 'rota', searchFocus: true })), spec('SIDEBAR.Filtered', side({ filtered: true }), 'dot on the filter button'),
         spec('SIDEBAR.Alias', P.you(false), 'foot of the panel while someone writes under a made-up name'), spec('SIDEBAR.Naming', P.you(true), 'the same foot, changed in place'),
         spec('SIDEBAR.ReadOnly', P.reading(), 'foot of the panel for someone who may only read'),
         spec('SIDEBAR.Loading', side({ loading: true })), spec('SIDEBAR.LoadFailed', side({ failed: true }))),

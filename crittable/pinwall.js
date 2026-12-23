@@ -837,7 +837,8 @@ textarea.warn-off{transition:border-color var(--cm-linger) var(--cm-ease),box-sh
 .send{width:32px;height:32px;flex:none;display:grid;place-items:center;border:1px solid var(--cm-accent-edge);border-radius:var(--cm-r-md);font-size:16px;
   background:var(--cm-accent);color:var(--cm-on-accent);transition:background-color var(--cm-fast) var(--cm-ease),color var(--cm-fast) var(--cm-ease),box-shadow var(--cm-fast) var(--cm-ease)}
 /* ONE YELLOW: an accent fill is the same yellow at rest, hovered and pressed, the yellow of the mark and the pins. A state
-   shows as an ink ring inside the edge: one pixel hovered, two pressed. A deeper or paler yellow read as a second accent. */
+   shows as an ink ring inside the edge, one pixel, when hovered. A deeper or paler yellow read as a second accent. A toggle that is
+   on (SIDEBAR.Adding) leaves the yellow for a solid ink fill: a ring is how focus is shown. */
 .send:hover:not(:disabled),.send.is-hover{box-shadow:inset 0 0 0 1px var(--cm-pin-ink)}
 .send:disabled{background:var(--cm-send-off);color:var(--cm-send-off-ink);border-color:transparent;cursor:not-allowed}
 .saving textarea{opacity:.7}
@@ -2414,9 +2415,13 @@ aside.fail .listing{display:none}
   let colourPad = null;
   const rgbaOf = c => {
     let m = /^rgba?\(([^)]+)\)$/.exec(String(c || '').trim());
-    if (!m) {   // a colour kept in another form (oklch, color(), a name): let a canvas say it as rgb
-      try { colourPad = colourPad || document.createElement('canvas').getContext('2d'); colourPad.fillStyle = 'transparent'; colourPad.fillStyle = c; m = /^rgba?\(([^)]+)\)$/.exec(colourPad.fillStyle) || /^#([0-9a-f]{6})$/i.exec(colourPad.fillStyle); } catch (_) { return null; }
-      if (m && m[1].length === 6 && !/,/.test(m[1])) return [0, 2, 4].map(k => parseInt(m[1].slice(k, k + 2), 16)).concat(1);
+    if (!m) {   // a colour kept in another form (oklch, color(), a name): paint one pixel and read its sRGB bytes back, since
+      // Chrome keeps fillStyle in the form it was given (oklch stays oklch)
+      try {
+        if (!colourPad) { const cv = document.createElement('canvas'); cv.width = cv.height = 1; colourPad = cv.getContext('2d', { willReadFrequently: true }); }
+        colourPad.clearRect(0, 0, 1, 1); colourPad.fillStyle = 'transparent'; colourPad.fillStyle = c; colourPad.fillRect(0, 0, 1, 1);
+        const d = colourPad.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255];
+      } catch (_) { return null; }
     }
     if (!m) return null;
     const v = m[1].split(/[\s,/]+/).filter(Boolean).map(parseFloat);

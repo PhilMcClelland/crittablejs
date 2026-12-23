@@ -342,11 +342,13 @@ const seeded = fail => `(() => { const rows = [
         let [bg, fg, shadow, outline, panel, pressed] = await look();
         assert.strictEqual(pressed, 'true', scheme + ': Add note is on while placing');
         assert.strictEqual(shadow, 'none', scheme + ': hovered while on, it draws no ring: ' + shadow);
+        const hovered = bg;
         assert(ratio(bg, panel) >= 3, scheme + ': hovered, its fill ' + bg + ' holds its shape on the panel ' + panel + ' (' + ratio(bg, panel).toFixed(2) + ':1)');
         await page.mouse.move(40, 700); await page.waitForTimeout(300);
         [bg, fg, shadow, outline, panel] = await look();
         assert(shadow === 'none' && outline === 'none', scheme + ': on, with the pointer away and no keyboard focus, no ring and no outline: ' + shadow + ' / ' + outline);
         assert(ratio(bg, panel) >= 3, scheme + ': its fill ' + bg + ' clears 3:1 on the panel ' + panel + ' (' + ratio(bg, panel).toFixed(2) + ':1)');
+        assert.notStrictEqual(hovered, bg, scheme + ': hover moves the fill a step (' + hovered + ' vs ' + bg + ')');
         assert(ratio(fg, bg) >= 4.5, scheme + ': its label ' + fg + ' clears 4.5:1 on the fill (' + ratio(fg, bg).toFixed(2) + ':1)');
       }
     });
@@ -561,7 +563,7 @@ const seeded = fail => `(() => { const rows = [
         async create(t) { return t; }, async update() { await new Promise(r => setTimeout(r, 1500)); throw new Error('down'); }, async remove() {} } };`, async ({ page, q, key }) => {
       await key('c', 300); await key('Escape', 400);
       const tick = page.locator('aside .scroll .tick[aria-pressed]').first();
-      await tick.hover(); await tick.click(); await page.waitForTimeout(250);
+      await tick.hover(); await tick.click(); await page.mouse.move(400, 700); await page.waitForTimeout(250);   // off the row, so :hover cannot be what holds it at full strength
       assert.deepStrictEqual(await q('.scroll li.resolving .tick[aria-pressed]', '[el.getAttribute("aria-busy"), getComputedStyle(el, "::after").animationName, getComputedStyle(el).opacity]'), [['true', 'cm-spin', '1']], 'mid-save: the resolve toggle is busy, spinning, at full strength');
       await page.waitForTimeout(1900);
       assert.deepStrictEqual([(await q('.scroll .tick[aria-busy]')).length, (await q('.scroll li:not(.resolving) .tick[aria-pressed=false]')).length], [0, 1], 'once the write is answered (here it fails, so the row stays), the toggle is back and nothing is busy');
@@ -576,6 +578,9 @@ const seeded = fail => `(() => { const rows = [
       assert(/0\.55\)/.test(await wash()), 'and a dark system does not change it on a light page: ' + await wash());
       await page.evaluate(() => { document.body.style.transition = 'background-color .3s'; document.body.style.background = '#15171c'; }); await page.waitForTimeout(600);
       assert(/0\.3\)/.test(await wash()), 'a page that fades to dark gets the dark halo once the fade ends: ' + await wash());
+      await page.evaluate(() => { document.body.style.transition = ''; document.body.style.background = '#ffffff'; }); await page.waitForTimeout(150);
+      await page.evaluate(() => { document.body.style.background = 'oklch(0.141 0.005 285.8)'; }); await page.waitForTimeout(150);
+      assert(/0\.3\)/.test(await wash()), 'a dark ground written in oklch is read as dark too: ' + await wash());
     });
     await scene('tracking parameters in the address are still the same page', {}, null, async ({ page, pinOf, place }) => {
       await place('same page');

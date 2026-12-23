@@ -509,7 +509,7 @@ Motion answers something the reader did, or marks one thing that changed under t
 | Keep the launcher with the panel | the launcher sliding as the panel opens or shuts | `medium`, `ease`, the panel's own | It rides the panel's edge instead of jumping to its new place. No tween on a resize or a drag. |
 | Confirm a placement | the draft pin dropping onto its spot (`cm-plant`) | `plant`, the one signature | The only flourish; it marks the moment a spot is chosen |
 | Let a warning go | the blank-send border fading out | `linger` | The only slow fade, so the warning is not missed |
-| Say "working" | loading rows, the send spinner | looping, literal | The only motion with no cause from the reader; it stands for a wait |
+| Say "working" | loading rows, the send spinner, the spinner on a row's resolve toggle while it saves | looping, literal | The only motion with no cause from the reader; it stands for a wait |
 | Follow the pointer or the page | dragging a pin or the launcher, pins tracking scroll | `instant` | A tween on something being tracked reads as drag |
 
 - One motion per action.

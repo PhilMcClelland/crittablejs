@@ -5,32 +5,49 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Crittable.js anchoring gauntlet</title>
 <style>
-body{margin:0;font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;color:#1d1d1f;background:#fafaf8}
-main{max-width:1040px;margin:0 auto;padding:28px 20px 60px}
-h1{font-size:26px;margin:0 0 6px}
-h2{font-size:18px;margin:32px 0 10px}
-p.lede{color:#555;margin:0 0 18px;max-width:72ch}
-code{background:#efefec;padding:1px 5px;border-radius:4px;font-size:13px}
-.fx{background:#fff;border:1px solid #e2e2de;border-radius:10px;padding:14px 16px;margin:0 0 12px}
+:root{--ink:#1d1d1f;--muted:#6e6e73;--faint:#8e8e93;--rule:#e5e5e2;--bad:#b42318}
+body{margin:0;font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:#fff;-webkit-font-smoothing:antialiased}
+main{max-width:880px;margin:0 auto;padding:44px 32px 80px}
+h1{font-size:28px;line-height:1.2;font-weight:600;letter-spacing:-.01em;margin:0 0 12px}
+p.lede{color:var(--muted);margin:0 0 28px;max-width:68ch}
+code{font:13px/1 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--ink);white-space:nowrap}
+a{color:inherit}
+#last{padding:0 0 18px;border-bottom:1px solid var(--rule)}
+#last p{margin:0}
+.totals{font-size:15px}
+.totals .sep{color:var(--faint);margin:0 .5em}
+.totals .bad{color:var(--bad)}
+.tag{font-size:13px;color:var(--muted)}
+#last .tag{margin-top:2px}
+h2{font-size:19px;font-weight:600;margin:40px 0 0}
+.fx{padding:22px 0 0}
+.fx+.fx{margin-top:12px}
 .fx header{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}
-.fx h3{margin:0;font-size:16px}
-.fx a{color:#1d4ed8}
-.fx p.why{margin:6px 0 4px;color:#555}
-details summary{cursor:pointer;color:#333;font-size:14px}
-ol{margin:6px 0 0;padding-left:20px}
-table{border-collapse:collapse;width:100%;margin-top:8px;font-size:13px}
-td{padding:4px 6px;border-top:1px solid #f0f0ec;vertical-align:top}
-.v{white-space:nowrap;font-weight:600}
-.PASS{color:#15803d}.REGRESSION{color:#b91c1c}.FLAKY{color:#b45309}.KNOWN{color:#6b7280}.CLOSED{color:#1d4ed8}
-.totals{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;margin:6px 0 0}
-.tag{font-size:12px;color:#6b7280}
+.fx h3{margin:0;font-size:16px;font-weight:600}
+.fx header a{font-size:13px;color:var(--muted);text-decoration:none}
+.fx header a:hover{color:var(--ink);text-decoration:underline;text-underline-offset:2px}
+.fx p.why{margin:4px 0 6px;color:var(--muted);max-width:72ch}
+details summary{cursor:pointer;color:var(--muted);font-size:13px;width:max-content}
+details summary:hover{color:var(--ink)}
+details ol{margin:6px 0 4px;padding-left:20px;color:var(--ink);font-size:14px;max-width:72ch}
+details li{margin:2px 0}
+table{border-collapse:collapse;width:100%;margin-top:10px;font-size:14px}
+tr{border-top:1px solid var(--rule)}
+tr:last-child{border-bottom:1px solid var(--rule)}
+td{padding:7px 0;vertical-align:top}
+td.v{white-space:nowrap;width:30px;padding-right:0;color:var(--faint);font-size:13px}
+td.v.PASS{font-size:14px}
+.mixed td.v{width:104px}
+.REGRESSION,.FLAKY{color:var(--bad)!important}
+.CLOSED{color:var(--ink)!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 </style>
 </head>
 <body>
 <main>
 <h1>Anchoring gauntlet</h1>
 <p class="lede">Host pages shaped like the sites Crittable.js gets dropped onto. Each one checks that notes find their place again
-across scrolls, page changes, re-renders and links straight to a note. Walk them by hand with the steps under each, or run them all:
+across scrolls, page changes, re-renders, and links straight to a note. Walk them by hand with the steps under each, or run them all:
 <code>PLAYWRIGHT_CORE=… node tests/gauntlet/run.js</code>. Every fixture has its own notes; the bar at the bottom left of each
 page resets them.</p>
 <div id="last"></div>
@@ -41,24 +58,33 @@ page resets them.</p>
   const m = await (await fetch('manifest.json')).json();
   let res = null;
   try { const r = await fetch('results/latest.json', { cache: 'no-store' }); if (r.ok) res = await r.json(); } catch (_) {}
-  const el = (tag, attrs, ...kids) => { const n = document.createElement(tag); Object.entries(attrs || {}).forEach(([k, v]) => k === 'text' ? n.textContent = v : n.setAttribute(k, v)); kids.flat().forEach(k => k && n.append(k)); return n; };
+  const el = (tag, attrs, ...kids) => { const n = document.createElement(tag); Object.entries(attrs || {}).forEach(([k, v]) => k === 'text' ? n.textContent = v : n.setAttribute(k, v)); kids.flat(Infinity).forEach(k => k && n.append(k)); return n; };
   const cls = v => v.split(' ')[0] === 'GAP' ? 'CLOSED' : v.split(' ')[0];
+  // Verdicts read as words; only something wrong takes colour.
+  const words = { PASS: ['pass', 'pass'], 'KNOWN GAP': ['known gap', 'known gaps'], REGRESSION: ['regression', 'regressions'], FLAKY: ['flaky', 'flaky'], 'GAP CLOSED': ['gap closed', 'gaps closed'] };
+  const label = v => (words[v] ? words[v][0] : v.toLowerCase()).replace(/^./, c => c.toUpperCase());
+  const verdict = v => v === 'PASS' ? [el('span', { 'aria-hidden': 'true', text: '\u2713' }), el('span', { class: 'sr', text: 'Pass' })] : label(v);
   if (res) {
     const box = document.getElementById('last');
-    box.append(el('p', { class: 'tag', text: 'Last run: ' + new Date(res.at).toLocaleString() + (res.repeat > 1 ? ', each case ' + res.repeat + ' times' : '') }),
-      el('div', { class: 'totals' }, Object.entries(res.totals).map(([k, v]) => el('span', { class: cls(k) }, k + ' ' + v))));
+    const parts = Object.entries(res.totals).map(([k, v], i) => [i ? el('span', { class: 'sep', 'aria-hidden': 'true', text: '\u00b7' }) : null,
+      el('span', { class: v && (k === 'REGRESSION' || k === 'FLAKY') ? 'bad' : '', text: v + ' ' + (words[k] ? words[k][v === 1 ? 0 : 1] : k.toLowerCase()) })]);
+    const when = new Date(res.at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+    box.append(el('p', { class: 'totals' }, parts),
+      el('p', { class: 'tag', text: 'Last run: ' + when + (res.repeat > 1 ? ', each case ' + res.repeat + ' times' : '') }));
   } else document.getElementById('last').append(el('p', { class: 'tag', text: 'No results yet: run tests/gauntlet/run.js to see each case\'s verdict here.' }));
   const list = document.getElementById('list'); list.textContent = '';
+  // One verdict column width for the whole page, so case titles line up across fixtures.
+  if (res && res.results.some(r => r.verdict !== 'PASS')) list.classList.add('mixed');
   for (const g of m.groups) {
     list.append(el('h2', { text: g.title }));
     for (const f of m.fixtures.filter(f => f.group === g.id)) {
       const rows = res ? res.results.filter(r => r.fixture === f.id) : [];
       list.append(el('section', { class: 'fx' },
-        el('header', {}, el('h3', { text: f.title }), el('a', { href: f.path, text: location.origin + f.path })),
+        el('header', {}, el('h3', { text: f.title }), el('a', { href: f.path, text: f.path.replace(/^\/tests\/gauntlet\//, '') })),
         el('p', { class: 'why', text: f.why }),
         el('details', {}, el('summary', { text: 'Manual steps' }), el('ol', {}, f.steps.map(s => el('li', { text: s })))),
         rows.length ? el('table', {}, rows.map(r => el('tr', {},
-          el('td', { class: 'v ' + cls(r.verdict), text: r.verdict }),
+          el('td', { class: 'v ' + cls(r.verdict), title: r.verdict }, verdict(r.verdict)),
           el('td', {}, el('div', { text: r.title }), r.why ? el('div', { class: 'tag', text: r.why }) : null, r.gap && r.verdict !== 'PASS' ? el('div', { class: 'tag', text: 'Known: ' + r.gap }) : null)))) : null));
     }
   }
